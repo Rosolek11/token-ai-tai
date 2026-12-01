@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.market_data import OptionalCount, get_dexscreener_client
+from app.provider_http import request_read_only
 from app.source_cache import SourceCache
 
 WalletDataStatus = Literal[
@@ -215,7 +216,7 @@ class SolscanWalletClient:
         self.api_key = (
             api_key.strip() if isinstance(api_key, str) and api_key.strip() else None
         )
-        # Strictly bound the number of recent transactions and cap pagination to 1 request.
+        # Bound the number of recent transactions and fetch only one page.
         self.limit = max(1, min(int(limit), self.MAX_TX_LIMIT))
         self.max_pages = max(1, min(int(max_pages), self.MAX_PAGES))
         self.api_limit = next(
@@ -468,7 +469,9 @@ class SolscanWalletClient:
             return "not_configured", "missing_api_key", None, None
 
         try:
-            response = self.client.get(
+            response = request_read_only(
+                self.client,
+                "solscan",
                 url,
                 params=params,
                 headers={

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app import provider_http
 from app.source_cache import SourceCache
 from app.wallet_data import SolscanWalletClient, get_wallet_client
 
@@ -182,11 +183,11 @@ def test_wallet_handles_no_data_and_missing_fields_gracefully(
 def test_wallet_handles_missing_key_auth_rate_limit_and_errors(
     mode: str, expected_status: str, expected_reason: str
 ) -> None:
-    called = False
+    calls = 0
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal called
-        called = True
+        nonlocal calls
+        calls += 1
         if mode in {"401", "403", "429", "500"}:
             return httpx.Response(int(mode), json={"success": False})
         if mode == "timeout":
@@ -200,12 +201,54 @@ def test_wallet_handles_missing_key_auth_rate_limit_and_errors(
         report = wallet_client.fetch_wallet_transactions(EXAMPLE_ADDRESS)
 
     if mode == "no_key":
-        assert called is False
+        assert calls == 0
+    elif mode in ("429", "500"):
+        assert calls == 3
+    else:
+        assert calls == 1
     assert report.status == expected_status
     assert report.reason == expected_reason
     assert report.transactions == []
     assert report.transaction_count == 0
     assert "secret-solscan-key" not in report.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("codes", "retry_after", "expected_status", "expected_delays"),
+    [
+        ([429, 503, 200], "1", "ok", [1.0, 0.3]),
+        ([503, 503, 503], None, "unavailable", [0.15, 0.3]),
+        ([429], "60", "rate_limited", []),
+    ],
+)
+def test_wallet_retries_transient_http_errors_within_budget(
+    codes, retry_after, expected_status, expected_delays, monkeypatch, caplog
+) -> None:
+    requested = []
+    delays = []
+    monkeypatch.setattr(provider_http, "sleep", delays.append)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["address"] == EXAMPLE_ADDRESS
+        assert request.extensions["timeout"]["read"] == 2.0
+        code = codes[len(requested)]
+        requested.append(code)
+        if code == 200:
+            return httpx.Response(code, json=load_wallet_fixture())
+        headers = {"Retry-After": retry_after} if code == 429 and retry_after else {}
+        return httpx.Response(code, headers=headers)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        client = SolscanWalletClient(http_client, api_key="test-key")
+        report = client.fetch_wallet_transactions(EXAMPLE_ADDRESS)
+
+    assert report.status == expected_status
+    assert report.http_status == codes[-1]
+    assert requested == codes
+    assert delays == expected_delays
+    if expected_status != "ok":
+        assert report.transactions == []
+        assert f"source=solscan code={codes[-1]} attempts={len(codes)}" in caplog.text
 
 
 @pytest.mark.parametrize(

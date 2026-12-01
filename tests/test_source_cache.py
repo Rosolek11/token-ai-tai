@@ -37,7 +37,9 @@ def cached_api(monkeypatch):
         endpoint = request.url.path.rsplit("/", 1)[-1]
         calls[endpoint] += 1
         if endpoint in failures:
-            status, payload = failures.pop(endpoint)
+            status, payload = failures[endpoint].pop(0)
+            if not failures[endpoint]:
+                del failures[endpoint]
             return httpx.Response(status, json=payload)
         if endpoint == ADDRESS:
             return httpx.Response(200, json=dex)
@@ -93,7 +95,8 @@ def test_cache_miss_hit_and_expiry_for_both_sources(cached_api):
 @pytest.mark.parametrize("status", [401, 429, 200])
 def test_market_retries_after_errors_and_empty_data(cached_api, status):
     api, _, calls, failures, _ = cached_api
-    failures[ADDRESS] = (status, [])
+    attempts = 3 if status == 429 else 1
+    failures[ADDRESS] = [(status, [])] * attempts
     first = api.post(REPORT, json={"address": ADDRESS})
     if status == 200:
         assert first.status_code == 201
@@ -103,7 +106,7 @@ def test_market_retries_after_errors_and_empty_data(cached_api, status):
 
     recovered = api.post(REPORT, json={"address": ADDRESS})
     assert recovered.json()["market_data"]["status"] == "ok"
-    assert calls == {ADDRESS: 2, "meta": 1, "holders": 1}
+    assert calls == {ADDRESS: attempts + 1, "meta": 1, "holders": 1}
 
 
 @pytest.mark.parametrize("endpoint", ["meta", "holders"])
@@ -111,7 +114,8 @@ def test_market_retries_after_errors_and_empty_data(cached_api, status):
 def test_onchain_retries_after_errors_and_empty_data(cached_api, endpoint, status):
     api, _, calls, failures, _ = cached_api
     empty = {} if endpoint == "meta" else {"items": []}
-    failures[endpoint] = (status, {"success": True, "data": empty})
+    attempts = 3 if status == 429 else 1
+    failures[endpoint] = [(status, {"success": True, "data": empty})] * attempts
 
     first = api.get(ONCHAIN)
     assert first.status_code == 200
@@ -127,4 +131,4 @@ def test_onchain_retries_after_errors_and_empty_data(cached_api, endpoint, statu
     assert recovered["status"] == "ok"
     assert recovered["metadata"]["name"] == "Wrapped SOL"
     assert recovered["holders"]
-    assert calls[endpoint] == 2
+    assert calls[endpoint] == attempts + 1

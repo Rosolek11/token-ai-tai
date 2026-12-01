@@ -5,6 +5,8 @@ from typing import Iterator, Literal
 import httpx
 from pydantic import BaseModel
 
+from app.provider_http import request_read_only
+
 
 class ListingStatus(BaseModel):
     status: Literal['ok', 'unavailable']
@@ -23,7 +25,7 @@ class ListingClient:
         url = f'https://api.dexscreener.com/orders/v1/solana/{address}'
         result = ListingStatus(status='unavailable', source_url=url, updated_at=datetime.now(timezone.utc))
         try:
-            response = self.client.get(url)
+            response = request_read_only(self.client, result.source, url)
             response.raise_for_status()
             data = response.json()
             orders = data.get('orders') if isinstance(data, dict) else data

@@ -260,6 +260,7 @@ def combine_token_sources(
                 source_url=f"{DexScreenerClient.BASE_URL}/{address}",
                 status="unavailable",
                 reason="source_error",
+                http_status=error.http_status if isinstance(error, MarketDataError) else None,
                 updated_at=None,
                 pairs=[],
             )
@@ -314,6 +315,7 @@ def combine_token_sources(
                 source="dexscreener",
                 status=market_data.status,
                 reason=ds_reason,
+                http_status=market_data.http_status,
                 message=f"DEX Screener market data unavailable ({ds_reason}).",
             )
         )
@@ -329,6 +331,7 @@ def combine_token_sources(
                 source="gmgn",
                 status=gmgn_activity.status,
                 reason=gmgn_reason,
+                http_status=gmgn_activity.http_status,
                 message=f"GMGN activity source returned {gmgn_activity.status} ({gmgn_reason}).",
             )
         )
