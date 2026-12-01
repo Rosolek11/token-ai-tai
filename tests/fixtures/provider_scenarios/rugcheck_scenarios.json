@@ -1,0 +1,80 @@
+{
+  "provider": "rugcheck",
+  "address": "So11111111111111111111111111111111111111112",
+  "scenarios": {
+    "success": {
+      "status_code": 200,
+      "body": {
+        "mint": "So11111111111111111111111111111111111111112",
+        "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "creator": "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG",
+        "token": {
+          "mintAuthority": null,
+          "supply": 1000000000,
+          "decimals": 9,
+          "isInitialized": true,
+          "freezeAuthority": null
+        },
+        "tokenMeta": {
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "mutable": false
+        },
+        "topHolders": [
+          {
+            "address": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+            "amount": 125000000,
+            "decimals": 9,
+            "pct": 12.5,
+            "uiAmount": 125000000.0,
+            "owner": "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG",
+            "insider": false
+          }
+        ],
+        "risks": [
+          {
+            "name": "Top 10 holders concentration",
+            "value": "12.5%",
+            "description": "Top holders hold 12.5% of supply.",
+            "score": 100,
+            "level": "low"
+          }
+        ],
+        "score": 100,
+        "score_normalised": 12.5,
+        "totalMarketLiquidity": 30632649.49,
+        "totalHolders": 485210,
+        "rugged": false
+      }
+    },
+    "missing_field": {
+      "status_code": 200,
+      "body": {
+        "mint": "So11111111111111111111111111111111111111112",
+        "token": {},
+        "tokenMeta": {}
+      }
+    },
+    "http_401": {
+      "status_code": 401,
+      "body": {
+        "error": "Unauthorized",
+        "message": "Invalid or missing RugCheck API key"
+      }
+    },
+    "http_429": {
+      "status_code": 429,
+      "headers": {
+        "Retry-After": "60"
+      },
+      "body": {
+        "error": "Too Many Requests",
+        "message": "Rate limit exceeded"
+      }
+    },
+    "timeout": {
+      "exception": "timeout",
+      "detail": "RugCheck request timed out"
+    }
+  }
+}
