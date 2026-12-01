@@ -25,3 +25,9 @@ jobs:
           node-version: '24'
       - name: Run frontend behavior tests
         run: node --test tests/*.test.cjs
+      - name: Run frontend end-to-end tests
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test

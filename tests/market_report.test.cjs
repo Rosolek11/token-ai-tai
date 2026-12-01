@@ -11,6 +11,7 @@ function element() {
     dataset: {}, listeners: {}, attributes: {}, children: {},
     addEventListener(event, handler) { this.listeners[event] = handler; },
     append(...nodes) { this.appended = [...(this.appended || []), ...nodes]; },
+    replaceChildren(...nodes) { this.appended = nodes; },
     setAttribute(name, value) { this.attributes[name] = value; },
     removeAttribute(name) { delete this.attributes[name]; },
     focus() { this.focused = true; },
@@ -19,6 +20,8 @@ function element() {
 }
 function page(fetchHandler = async () => { throw new Error('Unexpected request'); }, pathname = '/analysis') {
   const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example',
+    'wallet-report', 'wallet-report-address', 'wallet-count', 'wallet-success', 'wallet-failed',
+    'wallet-unknown', 'wallet-transactions', 'wallet-history-note',
     'market-report', 'loading-state', 'error-state', 'report-content', 'refresh-report', 'refresh-label', 'report-last-updated',
     'retry-analysis', 'copy-address', 'report-address', 'report-stage', 'report-state-badge',
     'report-state-label', 'report-status', 'source-state', 'source-led', 'error-title',
@@ -55,7 +58,7 @@ function page(fetchHandler = async () => { throw new Error('Unexpected request')
   const navigations = [];
   const listeners = {};
   const context = {
-    document: { getElementById: name => elements[name] },
+    document: { getElementById: name => elements[name], createElement: tagName => ({ ...element(), tagName }) },
     location: { origin: 'https://token.example.test', pathname, assign: url => navigations.push(url) },
     addEventListener: (name, handler) => { listeners[name] = handler; },
     setTimeout, clearTimeout, AbortController, TypeError, URL, URLSearchParams, Intl, Date, fetch: fetchHandler,
@@ -233,27 +236,93 @@ test('example fills the address and clears validation errors', () => {
   assert.equal(current.elements.address.value, address);
   assert.equal(current.elements.address.focused, true);
 });
-for (const [scenario, activity_summary, state, message] of [
-  ['recent activity', { max_transactions: 20, transaction_count: 3, by_status: { success: 2, failed: 1 } }, 'success', /3 transactions.*up to 20.*Successful: 2, failed: 1, unknown status: 0/],
-  ['an empty window', { max_transactions: 20, transaction_count: 0 }, 'success', /no transactions.*up to 20/],
-  ['an unavailable source', null, 'error', /activity is unavailable from Solscan/],
+function walletForm(report) {
+  const calls = [];
+  const current = page(async (url, options) => {
+    calls.push({url, options});
+    return url === '/api/client-config' ? ok({ apiBaseUrl: 'https://api.example.test/' }) : ok(report);
+  });
+  current.form();
+  current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
+  return { ...current, calls };
+}
+const signature = '5'.repeat(87);
+const timestamp = '2026-01-02T03:04:05Z';
+const walletReport = {
+  status: 'ok',
+  activity_summary: { transaction_count: 2, by_status: { success: 1, failed: 1 } },
+  history_limit: { is_truncated: true, history_complete: false },
+  transactions: [{ signature, timestamp, status: 'success' }, { signature: '6'.repeat(87), status: 'failed' }],
+};
+test('wallet form renders summary, dated Solscan links and a notice for truncated history', async () => {
+  const { calls, elements, submit, common } = walletForm(walletReport);
+  await submit();
+  assert.equal(calls[1].url, 'https://api.example.test/analyses/wallet');
+  assert.equal(calls[1].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[1].options.body), {address});
+  assert.equal(elements['analysis-submit'].disabled, false);
+  assert.equal(elements['wallet-report'].hidden, false);
+  assert.equal(elements['wallet-report-address'].textContent, address);
+  assert.deepEqual(['count', 'success', 'failed', 'unknown'].map(key => elements[`wallet-${key}`].textContent), [2, 1, 1, 0]);
+  assert.equal(elements['wallet-transactions'].hidden, false);
+  const [first, second] = elements['wallet-transactions'].appended;
+  const [date, status, link] = first.appended;
+  assert.equal(date.tagName, 'time');
+  assert.equal(date.dateTime, timestamp);
+  assert.equal(date.textContent, common.formatUpdatedAt(timestamp));
+  assert.equal(status.textContent, 'Successful');
+  assert.equal(link.href, 'https://solscan.io/tx/' + signature);
+  assert.equal(second.appended[0].textContent, 'No data');
+  assert.equal(elements['wallet-history-note'].hidden, false);
+  assert.match(elements['wallet-history-note'].textContent, /Incomplete history/);
+});
+test('wallet form reports an empty checked window separately', async () => {
+  const { elements, submit } = walletForm({
+    status: 'no_data',
+    activity_summary: { transaction_count: 0, by_status: {} },
+    history_limit: { is_truncated: false, history_complete: null },
+    transactions: [],
+  });
+  await submit();
+  assert.equal(elements['wallet-report'].hidden, false);
+  assert.equal(elements['wallet-count'].textContent, 0);
+  assert.equal(elements['wallet-transactions'].hidden, true);
+  assert.equal(elements['wallet-history-note'].hidden, true);
+  assert.match(elements['analysis-message'].textContent, /No transactions found in the checked history/);
+});
+test('wallet form does not show zero counts when Solscan is unavailable', async () => {
+  const { elements, submit } = walletForm({ status: 'not_configured', activity_summary: null, transactions: [] });
+  await submit();
+  assert.equal(elements['wallet-report'].hidden, true);
+  assert.equal(elements['analysis-message'].dataset.state, 'error');
+  assert.match(elements['analysis-message'].textContent, /activity is unavailable from Solscan/);
+  assert.match(elements['analysis-message'].textContent, /not configured/);
+});
+for (const [status, reason, message] of [
+  ['rate_limited', 'rate_limited', /API rate limit reached. Try again later/],
+  ['unavailable', 'timeout', /did not respond in time. Try again/],
 ]) {
-  test(`wallet uses configured API and shows ${scenario}`, async () => {
-    const calls = [];
-    const current = page(async (url, options) => {
-      calls.push({url, options});
-      return calls.length === 1 ? ok({ apiBaseUrl: 'https://api.example.test/' }) : ok({ activity_summary });
-    });
-    current.form();
-    current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
-    await current.submit();
-    assert.equal(calls[1].url, 'https://api.example.test/analyses/wallet');
-    assert.deepEqual(JSON.parse(calls[1].options.body), {address});
-    assert.equal(current.elements['analysis-message'].dataset.state, state);
-    assert.match(current.elements['analysis-message'].textContent, message);
-    assert.equal(current.elements['analysis-submit'].disabled, false);
+  test(`wallet form explains provider failure and allows resubmission: ${reason}`, async () => {
+    const report = { status, wallet_data: { reason }, activity_summary: null, transactions: [] };
+    const { elements, submit, calls } = walletForm(report);
+    await submit();
+    assert.equal(elements['wallet-report'].hidden, true);
+    assert.match(elements['analysis-message'].textContent, message);
+    assert.equal(elements['analysis-submit'].disabled, false);
+    await submit();
+    assert.deepEqual(calls.filter(call => call.options?.method === 'POST').map(call => JSON.parse(call.options.body)), [{ address }, { address }]);
   });
 }
+test('wallet form marks unknown coverage and skips links for malformed signatures', async () => {
+  const { elements, submit } = walletForm({
+    ...walletReport,
+    history_limit: { is_truncated: false, history_complete: null },
+    transactions: [{ signature: '../account', timestamp, status: 'unknown' }],
+  });
+  await submit();
+  assert.match(elements['wallet-history-note'].textContent, /Full history could not be confirmed/);
+  assert.equal(elements['wallet-transactions'].appended[0].appended.length, 2);
+});
 test('report waits with spinner, hides old content and prevents parallel requests', async () => {
   let resolveConfig;
   let calls = 0;
@@ -329,6 +398,7 @@ test('failed refresh preserves the previous report and marks its age as stale', 
   assert.equal(current.metric('price_usd'), previousPrice);
   assert.equal(current.elements['report-state-badge'].dataset.state, 'stale');
   assert.match(current.elements['report-status'].textContent, /Refresh failed.*last updated/);
+  assert.match(current.elements['report-status'].textContent, /Cannot reach the analysis service/);
   assert.equal(current.elements['report-last-updated'].dataset.state, 'stale');
   assert.match(current.elements['report-last-updated'].textContent, /Showing previous data/);
   assert.equal(current.elements['report-last-updated'].attributes.datetime, previousTimestamp);
@@ -432,7 +502,7 @@ test('complete report renders Solscan fixture and keeps other sections visible t
   assert.match(contents(screen('intelligence')), /Market No data.*Warnings HIGH.*Holders 52/);
   assert.match(contents(screen('holders')), /Total supply 5,000 Security aggregation.*Top 10 concentration 23%/);
   assert.match(contents(screen('holders')), /Freeze authority No data/);
-  assert.match(contents(screen('sources')), /DEX Screener \/ unavailable.*Solscan \/ not_configured/);
+  assert.match(contents(screen('sources')), /DEX Screener \/ Timed out.*Solscan \/ Not configured/);
   assert.doesNotMatch(contents(screen('holders')), /4,200|1,050|25%/);
 });
 test('partial metrics retain real zero and disclose missing metrics', async () => {
@@ -443,25 +513,60 @@ test('partial metrics retain real zero and disclose missing metrics', async () =
   assert.equal(current.metric('liquidity_usd'), '$0.00');
   assert.equal(current.metric('price_usd'), 'No data');
 });
-for (const code of ['MARKET_DATA_TIMEOUT','MARKET_DATA_UNAVAILABLE','INVALID_ADDRESS']) {
-  test(`provider failure is readable and can be retried: ${code}`, async () => {
+for (const [status, code, message] of [
+  [504, 'MARKET_DATA_TIMEOUT', /took too long/],
+  [502, 'MARKET_DATA_UNAVAILABLE', /temporarily unavailable/],
+  [429, null, /API rate limit reached. Try again later/],
+]) {
+  test(`HTTP ${status} has a specific message and can be retried`, async () => {
     let calls = 0;
     const current = page(async () => {
       calls += 1;
       if (calls % 2 === 1) return config();
-      return calls === 2 ? {ok:false,json:async()=>({detail:code})} : ok(data());
+      if (calls !== 2) return ok(data());
+      return {ok:false,status,json:async()=>{
+        if (!code) throw new SyntaxError('Not JSON');
+        return {detail:code};
+      }};
     }, '/token/' + address);
     await current.report();
     assert.equal(current.elements['error-state'].hidden, false);
     assert.equal(current.elements['report-content'].hidden, true);
     assert.equal(current.elements['loading-state'].hidden, true);
     assert.equal(current.elements['retry-analysis'].disabled, false);
-    assert.ok(!current.elements['error-detail'].textContent.includes(code));
-    await current.context.loadReport();
+    assert.match(current.elements['error-detail'].textContent, message);
+    await current.elements['retry-analysis'].listeners.click();
     assert.equal(current.elements['error-state'].hidden, true);
     assert.equal(current.elements['report-state-badge'].dataset.state, 'ready');
   });
 }
+test('a report address rejected by the backend can be corrected instead of retried', async () => {
+  const current = page(async url => url === '/api/client-config' ? config() :
+    {ok:false,status:422,json:async()=>({detail:'INVALID_ADDRESS'})}, '/token/' + address);
+  await current.report();
+  assert.equal(current.elements['error-state'].hidden, false);
+  assert.equal(current.elements['error-title'].textContent, 'This address is not valid.');
+  assert.equal(current.elements['retry-analysis'].hidden, true);
+  assert.equal(current.elements['refresh-report'].disabled, true);
+});
+test('a missing Solscan response leaves the rest of the token report available', async () => {
+  let requests = 0;
+  const current = page(async url => {
+    if (url === '/api/client-config') return config();
+    if (url.includes('/ai-analysis')) return ok({status:'not_configured'});
+    const onchain_data = ++requests === 1 ? {status:'no_data'} : {status:'rate_limited', http_status:429};
+    return ok({...data(), onchain_data});
+  }, '/token/' + address);
+  const screen = mountWorkspace(current);
+  const contents = node => [node.textContent, ...(node.nodes || []).flatMap(contents)].join(' ');
+  await current.report();
+  assert.match(contents(screen('sources')), /Solscan \/ No data.*This source returned no data for this address/);
+  assert.equal(current.elements['report-content'].hidden, false);
+  assert.equal(current.metric('price_usd'), '$106.65');
+  await current.elements['refresh-report'].listeners.click();
+  assert.match(contents(screen('sources')), /Solscan \/ API limit reached.*Try again later/);
+  assert.equal(current.elements['report-content'].hidden, false);
+});
 for (const failure of ['network','json','wrong-address','missing-market']) {
   test(`failed report hides all previous data: ${failure}`, async () => {
     let calls = 0;

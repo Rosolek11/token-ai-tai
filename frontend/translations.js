@@ -124,6 +124,26 @@ Opening report…|Otwieranie raportu…
 Submitting…|Wysyłanie…
 Submitting wallet address…|Wysyłanie adresu portfela…
 Wallet activity is unavailable from Solscan.|Dane o aktywności portfela z Solscan są niedostępne.
+API rate limit reached. Try again later.|Osiągnięto limit zapytań API. Spróbuj ponownie później.
+API limit reached|Osiągnięto limit API
+Timed out|Przekroczono czas oczekiwania
+Unavailable|Niedostępne
+The source did not respond in time. Try again.|Źródło nie odpowiedziało na czas. Spróbuj ponownie.
+This source returned no data for this address.|To źródło nie zwróciło danych dla tego adresu.
+This data source is not configured.|To źródło danych nie jest skonfigurowane.
+This data source denied access.|To źródło danych odmówiło dostępu.
+This data source is unavailable. Try again later.|To źródło danych jest niedostępne. Spróbuj ponownie później.
+Your address is preserved.|Wpisany adres został zachowany.
+Wallet activity report|Raport aktywności portfela
+Recent transactions|Ostatnie transakcje
+Successful|Udane
+Failed|Nieudane
+Unknown status|Nieznany status
+View on Solscan ↗|Zobacz w Solscan ↗
+Incomplete history. Older transactions were not fetched.|Niepełna historia. Starsze transakcje nie zostały pobrane.
+Showing recent transactions. Full history could not be confirmed.|Wyświetlono ostatnie transakcje. Nie udało się potwierdzić kompletności historii.
+Wallet report loaded.|Wczytano raport portfela.
+No transactions found in the checked history.|Nie znaleziono transakcji w sprawdzonym zakresie.
 The analysis service is unavailable. Please try again.|Usługa analizy jest niedostępna. Spróbuj ponownie.
 The market data source took too long to respond. Please try again.|Źródło danych rynkowych nie odpowiedziało na czas. Spróbuj ponownie.
 The market data source is temporarily unavailable. Please try again.|Źródło danych rynkowych jest tymczasowo niedostępne. Spróbuj ponownie.

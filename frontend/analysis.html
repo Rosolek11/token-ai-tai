@@ -45,6 +45,21 @@
           <button id="analysis-submit" class="button button--primary analysis-submit" type="submit"><span>Analyze address</span><span class="button-arrow" aria-hidden="true">↗</span></button>
           <p id="analysis-message" class="analysis-message" role="status" aria-live="polite"></p>
         </form>
+        <section id="wallet-report" class="market-report wallet-report" aria-labelledby="wallet-report-title" hidden>
+          <div class="market-report__heading">
+            <h2 id="wallet-report-title">Wallet activity report</h2>
+            <span class="market-report__badge">Solscan</span>
+          </div>
+          <p class="wallet-report__address"><code id="wallet-report-address"></code></p>
+          <dl class="market-metrics">
+            <div class="market-metric"><dt>Recent transactions</dt><dd id="wallet-count">No data</dd></div>
+            <div class="market-metric"><dt>Successful</dt><dd id="wallet-success">No data</dd></div>
+            <div class="market-metric"><dt>Failed</dt><dd id="wallet-failed">No data</dd></div>
+            <div class="market-metric"><dt>Unknown status</dt><dd id="wallet-unknown">No data</dd></div>
+          </dl>
+          <p id="wallet-history-note" class="wallet-report__note" hidden></p>
+          <ul id="wallet-transactions" class="wallet-report__transactions" aria-label="Recent transactions" hidden></ul>
+        </section>
         <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
         <a class="analysis-back" href="/">← Back to Token AI</a>
       </section>
