@@ -9,6 +9,37 @@ window.TokenAI = (() => {
     GITHUB_OAUTH_NOT_CONFIGURED: 'GitHub sign-in is not configured on this server.',
     COPILOT_ANALYSIS_IN_PROGRESS: 'Copilot is already analysing a report for this session.',
   };
+  const rateLimitMessage = 'API rate limit reached. Try again later.';
+  const timeoutMessage = 'The request timed out. Check your connection and try again.';
+  function requestError(status, code, fallback) {
+    if (code === 'INVALID_ADDRESS') {
+      return Object.assign(new Error(messages.INVALID_ADDRESS), { code });
+    }
+    if (status === 429) return new Error(rateLimitMessage);
+    if (status === 504 && code !== 'MARKET_DATA_TIMEOUT') return new Error(timeoutMessage);
+    return new Error(Object.hasOwn(messages, code) ? messages[code] : fallback);
+  }
+  function sourceIssue(data) {
+    if (data?.status === 'rate_limited' || data?.reason === 'rate_limited' || data?.http_status === 429) {
+      return { label: 'API limit reached', message: rateLimitMessage };
+    }
+    if (data?.reason === 'timeout' || data?.status === 'timeout' || data?.http_status === 504) {
+      return { label: 'Timed out', message: 'The source did not respond in time. Try again.' };
+    }
+    if (data?.status === 'no_data') {
+      return { label: 'No data', message: 'This source returned no data for this address.' };
+    }
+    if (data?.status === 'not_configured' || data?.reason === 'missing_api_key') {
+      return { label: 'Not configured', message: 'This data source is not configured.' };
+    }
+    if (data?.status === 'unauthorized' || [401, 403].includes(data?.http_status)) {
+      return { label: 'Access denied', message: 'This data source denied access.' };
+    }
+    if (!['ok', 'partial'].includes(data?.status)) {
+      return { label: 'Unavailable', message: 'This data source is unavailable. Try again later.' };
+    }
+    return null;
+  }
   function isSolanaAddress(address) {
     if (typeof address !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) return false;
     let value = 0n;
@@ -24,11 +55,14 @@ window.TokenAI = (() => {
       const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
       let result;
       try { result = await response.json(); }
-      catch { throw new Error('The service returned an unreadable response. Please try again.'); }
-      if (!response.ok) throw new Error(messages[result?.detail] || 'The analysis service could not complete this request. Please try again.');
+      catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw requestError(response.status, null, 'The service returned an unreadable response. Please try again.');
+      }
+      if (!response.ok) throw requestError(response.status, result?.detail, 'The analysis service could not complete this request. Please try again.');
       return result;
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('The request timed out. Check your connection and try again.');
+      if (error.name === 'AbortError') throw new Error(timeoutMessage);
       if (error instanceof TypeError) throw new Error('Cannot reach the analysis service. Check your connection and try again.');
       throw error;
     } finally { window.clearTimeout(timeout); }
@@ -324,5 +358,5 @@ window.TokenAI = (() => {
     const overallEl = document.getElementById('security-overall-status');
     if (overallEl) overallEl.textContent = `READ-ONLY · ${(sec.overall_status || 'unavailable').toUpperCase()}`;
   }
-  return { isSolanaAddress, requestJson, apiBase, parseMarketNumber, formatUsd, formatPercent, formatUpdatedAt, updateMarketReport, updateSecurityReport };
+  return { isSolanaAddress, requestJson, apiBase, sourceIssue, parseMarketNumber, formatUsd, formatPercent, formatUpdatedAt, updateMarketReport, updateSecurityReport };
 })();

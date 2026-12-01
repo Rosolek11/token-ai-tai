@@ -1,3 +1,8 @@
+.wallet-report__address{color:var(--muted);overflow-wrap:anywhere}
+.wallet-report__note{margin:14px 0;color:var(--blue);font-size:12px}
+.wallet-report__transactions{list-style:none;padding:0;margin:16px 0 0}
+.wallet-report__transactions li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.wallet-report__transactions a{margin-inline-start:auto;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .example-address{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;margin:-6px 0 25px;padding:10px 12px;background:rgba(48,134,222,.08);border:1px dashed rgba(101,217,255,.23);color:var(--muted);font:400 11px var(--body);cursor:pointer;transition:background .2s,border-color .2s}.example-address span{color:var(--blue);font:600 10px var(--display)}.example-address:hover{background:rgba(48,134,222,.17);border-color:var(--blue)}
 .token-page{min-height:100vh;background:radial-gradient(ellipse at 85% 36%,rgba(14,67,109,.16),transparent 58%),var(--bg)}.report-nav{display:flex;align-items:center;gap:30px;font:600 11px var(--display);letter-spacing:.06em}.report-nav>a:first-child{color:var(--muted)}.report-nav>a:last-child{color:var(--blue);border:1px solid var(--line);padding:11px 14px}.report-nav a:hover{color:var(--ink)}

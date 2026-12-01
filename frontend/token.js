@@ -83,7 +83,7 @@ try { reportAddress = decodeURIComponent(window.location.pathname.split('/')[2] 
 catch { /* Invalid URL encoding is handled as an invalid address. */ }
 document.getElementById('report-address').textContent = reportAddress || 'Invalid address';
 
-function setReportState(state, text) {
+function setReportState(state, text, canRetry = TokenAI.isSolanaAddress(reportAddress)) {
   const busy = state === 'loading' || state === 'refreshing';
   const keepPreviousReport = Boolean(lastSuccessfulReport) && ['refreshing', 'stale'].includes(state);
   loadingState.hidden = state !== 'loading' || keepPreviousReport;
@@ -97,8 +97,9 @@ function setReportState(state, text) {
   document.getElementById('report-status').textContent = text;
   document.getElementById('source-state').textContent = { loading: 'Waiting for DEX Screener', refreshing: 'Refreshing report', ready: 'Snapshot retrieved', no_data: 'Source returned no pairs', partial: 'Market data unavailable', stale: 'Showing previous snapshot', error: 'Could not retrieve data' }[state];
   document.getElementById('source-led').className = state === 'ready' ? 'is-ready' : busy ? 'is-loading' : '';
-  refreshButton.disabled = busy || !TokenAI.isSolanaAddress(reportAddress);
-  retryButton.disabled = busy || !TokenAI.isSolanaAddress(reportAddress);
+  refreshButton.disabled = busy || !canRetry;
+  retryButton.disabled = busy || !canRetry;
+  retryButton.hidden = !canRetry;
 }
 
 function reportTimestamp(result) {
@@ -177,8 +178,7 @@ async function loadReport() {
     const primary = market.pairs.find(pair => pair.pair_address === market.primary_pair_address);
     const token = primary?.base_token;
     document.getElementById('report-token-name').textContent = token?.symbol ? `${token.symbol} / Market snapshot` : 'Token market data';
-    const marketGap = market.reason === 'timeout' ? 'The market data source took too long to respond. Please try again.' : 'The market data source is temporarily unavailable. Please try again.';
-    document.getElementById('pair-summary').textContent = unavailable ? marketGap : empty ? 'No market pair is available for this address.' : primary ? `${market.pairs.length} pair${market.pairs.length === 1 ? '' : 's'} found · selected ${primary.dex_id || 'DEX'} pair by highest known liquidity.` : 'No base-token pair available. Source pairs are quote-token pairs, so summary metrics are unavailable.';
+    document.getElementById('pair-summary').textContent = unavailable ? TokenAI.sourceIssue(market).message : empty ? 'No market pair is available for this address.' : primary ? `${market.pairs.length} pair${market.pairs.length === 1 ? '' : 's'} found · selected ${primary.dex_id || 'DEX'} pair by highest known liquidity.` : 'No base-token pair available. Source pairs are quote-token pairs, so summary metrics are unavailable.';
     if (unavailable) setReportState('partial', 'Market data is unavailable. You can still inspect the other report sections.');
     else if (empty) setReportState('no_data', 'The source returned no trading pairs for this address.');
     else setReportState('ready', 'Report ready. Coverage varies by section.');
@@ -189,15 +189,17 @@ async function loadReport() {
     if (secStateEl) secStateEl.textContent = secStatus === 'ok' ? 'All security sources ready' : secStatus === 'partial' ? 'Partial security telemetry' : 'Unavailable / limited sources';
     if (secLedEl) secLedEl.className = ['ok', 'partial'].includes(secStatus) ? 'is-ready' : '';
   } catch (error) {
+    const invalidAddress = error.code === 'INVALID_ADDRESS';
+    const message = error.message || 'The analysis service is unavailable. Please try again.';
     if (lastSuccessfulReport) {
       const age = formatReportAge(lastSuccessfulAt);
-      setReportState('stale', `Refresh failed. Showing the previous report, last updated ${age}.`);
+      setReportState('stale', `Refresh failed. Showing the previous report, last updated ${age}. · ${message}`, !invalidAddress);
       renderLastUpdated(true);
     } else {
       window.ReportWorkspace?.render(null);
-      document.getElementById('error-title').textContent = "We couldn't load this report.";
-      document.getElementById('error-detail').textContent = error.message || 'The analysis service is unavailable. Please try again.';
-      setReportState('error', 'Your address is preserved. Retry when the source is available.');
+      document.getElementById('error-title').textContent = invalidAddress ? 'This address is not valid.' : "We couldn't load this report.";
+      document.getElementById('error-detail').textContent = message;
+      setReportState('error', invalidAddress ? 'Check the address in this page’s URL or start a new analysis.' : 'Your address is preserved.', !invalidAddress);
     }
   } finally { inFlight = false; }
 }

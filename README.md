@@ -135,8 +135,23 @@ node --test tests/market_report.test.cjs tests/report_intro.test.cjs tests/repor
 Uruchamiaja wspolny kod, formularz i strone raportu z mockami DOM i HTTP: sprawdzaja
 walidacje 32 bajtow, nawigacje do `/token/{address}`, ponowne wejscie z URL,
 spinner, blokade duplikatow, formatowanie, zera, brak danych, timeouty, bledy
-i ponawianie pobierania. Nie zastepuja testu w przegladarce.
-Oba zestawy testow sa uruchamiane przez CI.
+i ponawianie pobierania.
+
+Testy end-to-end frontendu uruchamiaja lokalne FastAPI na porcie 8010
+i otwieraja aplikacje w Chromium. Przechodza od formularza do raportu,
+sprawdzaja przeladowanie strony i zachowanie przy awarii jednego zrodla.
+Odpowiedzi raportu sa symulowane, wiec testy nie wymagaja kluczy API.
+Po zainstalowaniu zaleznosci Pythona z `requirements.txt`, uruchom:
+
+```bash
+cd tests/e2e
+npm ci
+npx playwright install chromium
+npm test
+```
+
+W PowerShell mozna uzyc `npm.cmd` i `npx.cmd`, jesli wykonywanie skryptow
+`.ps1` jest zablokowane. Wszystkie zestawy testow sa uruchamiane przez CI.
 
 Wejscie na raport tokena odtwarza pelnoekranowa animacje interfejsu przez 3 sekundy.
 Dane sa pobierane rownolegle: szybka odpowiedz nie skraca animacji, a wolniejsza

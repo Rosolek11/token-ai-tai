@@ -309,11 +309,13 @@
   }
   function sourceRow(name, data, purpose) {
     const status = data?.status || 'unavailable';
+    const issue = pending ? null : root.TokenAI.sourceIssue(data);
     const notes = [];
     if (purpose) notes.push(purpose);
     if (pending) notes.push('Waiting for response.');
     else {
-      if (data?.reason) notes.push(data.reason);
+      if (issue) notes.push(issue.message);
+      else if (data?.reason) notes.push(data.reason);
       if (data?.updated_at && ['ok','partial','no_data'].includes(status)) {
         notes.push('Retrieved: '+root.TokenAI.formatUpdatedAt(data.updated_at));
       }
@@ -321,7 +323,7 @@
     return observation({
       severity: status === 'ok' ? 'info' : 'warn',
       source: name,
-      title: sourceNames[name]+' / '+(pending ? 'Checking' : status),
+      title: sourceNames[name]+' / '+(pending ? 'Checking' : issue?.label || status),
       description: notes.join(' · ') || 'Provider status',
     });
   }
