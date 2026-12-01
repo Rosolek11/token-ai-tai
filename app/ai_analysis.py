@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import math
+import re
 import sqlite3
 from typing import Any, Callable, Iterator
 from uuid import uuid4
@@ -16,6 +17,7 @@ from app.security_data import HolderDistribution, LiquiditySecurity
 from app.source_data import NormalizedSourceData
 
 PROMPT_VERSION = "tai-20-v1"
+WALLET_PROMPT_VERSION = "wallet-v1"
 MAX_INPUT_BYTES = 16_384
 TIMEOUT_SECONDS = 15.0
 OPENROUTER_TIMEOUT_SECONDS = 40.0
@@ -33,6 +35,59 @@ SYSTEM_PROMPT = (
     'strict JSON: {"score": 0..100, "summary": "...", "fact_ids": ["..."]}. '
     "This is informational analysis, not investment advice."
 )
+WALLET_SYSTEM_PROMPT = (
+    "Prompt version: " + WALLET_PROMPT_VERSION + ". Jesteś analitykiem danych on-chain Solany. "
+    "Przeanalizuj wyłącznie przekazane zweryfikowane fakty liczbowe i logiczne dotyczące portfela "
+    "(aktywa, ekspozycja USD, próbka transakcji, wskaźnik błędów, styl aktywności). "
+    "Uwzględnij ograniczenia próbki (np. history_limit.is_truncated oraz assets.valuation_complete). "
+    "Brak wyceny tokena nie oznacza wartości zero. Nie wymyślaj danych i nie udzielaj porady inwestycyjnej. "
+    "Ocena score w skali 0..100 opisuje przejrzystość ekspozycji, spójność operacyjną i kompletność odczytu "
+    "(0 = poważne problemy operacyjne lub skrajne braki, 100 = czyste wykonanie, pełna wycena i czytelny profil). "
+    'Odpowiedz po polsku jako ścisły JSON: {"score": 0..100, "summary": "2-3 zwięzłe akapity...", "fact_ids": ["..."]} '
+    "gdzie fact_ids zawiera wyłącznie dokładne nazwy pól z przekazanej listy facts."
+)
+WALLET_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
+    "assets": (
+        "sol_balance",
+        "sol_price_usd",
+        "sol_value_usd",
+        "fungible_token_count",
+        "nft_collectible_count",
+        "priced_token_count",
+        "unpriced_token_count",
+        "tokens_value_usd",
+        "total_portfolio_value_usd",
+        "sol_share_pct",
+        "top_holding_share_pct",
+        "valuation_complete",
+    ),
+    "activity_summary": (
+        "max_transactions",
+        "transaction_count",
+        "parsed_transaction_count",
+        "total_fees_lamports",
+        "total_fees_sol",
+        "avg_fee_lamports",
+        "success_rate_pct",
+        "failure_rate_pct",
+        "swap_count",
+        "transfer_count",
+        "unique_programs_count",
+        "sample_span_seconds",
+        "estimated_txs_per_day",
+    ),
+    "behavior": (
+        "swap_share_pct",
+        "transfer_share_pct",
+        "failure_rate_pct",
+        "dominant_asset_share_pct",
+    ),
+    "history_limit": (
+        "returned_count",
+        "is_truncated",
+        "history_complete",
+    ),
+}
 SOURCES = {"rugcheck", "dexscreener", "dextools", "gmgn"}
 FLAG_CODES = {
     "mint_authority", "freeze_authority", "mutable_metadata", "transfer_fee",
@@ -251,6 +306,69 @@ def extract_valid_facts(
     return facts, allowed_fact_ids
 
 
+def extract_wallet_facts(
+    snapshot: dict[str, Any],
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    facts: list[dict[str, Any]] = []
+    allowed_fact_ids: dict[str, str] = {}
+
+    for group, field_names in WALLET_ALLOWED_FIELDS.items():
+        section = snapshot.get(group)
+        if not isinstance(section, dict):
+            continue
+        source_id = (
+            "dexscreener"
+            if group == "assets"
+            else "solana_rpc"
+        )
+        for field_name in field_names:
+            val = section.get(field_name)
+            if type(val) not in (int, float, bool):
+                continue
+            if type(val) is float and not math.isfinite(val):
+                continue
+            if group == "assets" and field_name in {
+                "sol_balance",
+                "fungible_token_count",
+                "nft_collectible_count",
+            }:
+                eff_source = "solana_rpc"
+            else:
+                eff_source = source_id
+            canonical_id = f"{group}.{field_name}"
+            facts.append(
+                {
+                    "field": canonical_id,
+                    "value": val,
+                    "sourceId": eff_source,
+                }
+            )
+            allowed_fact_ids[canonical_id] = canonical_id
+            allowed_fact_ids[f"{eff_source}:{canonical_id}"] = canonical_id
+            allowed_fact_ids[f"{eff_source}.{canonical_id}"] = canonical_id
+
+    by_type = (snapshot.get("activity_summary") or {}).get("by_type")
+    if isinstance(by_type, dict):
+        for tx_type in sorted(by_type):
+            if not re.fullmatch(r"[a-z0-9_]{1,40}", str(tx_type)):
+                continue
+            cnt = by_type[tx_type]
+            if type(cnt) is int and cnt >= 0:
+                canonical_id = f"activity_summary.by_type.{tx_type}"
+                facts.append(
+                    {
+                        "field": canonical_id,
+                        "value": cnt,
+                        "sourceId": "solana_rpc",
+                    }
+                )
+                allowed_fact_ids[canonical_id] = canonical_id
+                allowed_fact_ids[f"solana_rpc:{canonical_id}"] = canonical_id
+                allowed_fact_ids[f"solana_rpc.{canonical_id}"] = canonical_id
+
+    return facts, allowed_fact_ids
+
+
 def build_messages(data: NormalizedSourceData) -> list[dict[str, str]] | None:
     facts, _ = extract_valid_facts(data)
     if not facts:
@@ -421,6 +539,33 @@ class AIAnalysisClient:
             return AIAnalysisResult(status="input_too_large", prompt_version=REPORT_PROMPT_VERSION)
         return self._analyse_messages(messages, {path: path for path in facts}, address, deep=True)
 
+    def analyse_wallet(self, snapshot: dict[str, Any], *, address: str) -> AIAnalysisResult:
+        facts, allowed_fact_ids = extract_wallet_facts(snapshot)
+        if not facts:
+            return AIAnalysisResult(
+                address=address,
+                status="no_data",
+                prompt_version=WALLET_PROMPT_VERSION,
+            )
+        messages = [
+            {"role": "system", "content": WALLET_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps({"facts": facts}, allow_nan=False)},
+        ]
+        if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > MAX_INPUT_BYTES:
+            return AIAnalysisResult(
+                address=address,
+                status="input_too_large",
+                prompt_version=WALLET_PROMPT_VERSION,
+            )
+        stored_key = f"wallet:{address}"
+        result = self._analyse_messages(
+            messages,
+            allowed_fact_ids,
+            stored_key,
+            prompt_version_override=WALLET_PROMPT_VERSION,
+        )
+        return result.model_copy(update={"address": address})
+
     def analyse(
         self,
         data: NormalizedSourceData,
@@ -436,8 +581,16 @@ class AIAnalysisClient:
         _, allowed_fact_ids = extract_valid_facts(data)
         return self._analyse_messages(messages, allowed_fact_ids, address)
 
-    def _analyse_messages(self, messages, allowed_fact_ids, address, *, deep=False):
-        version = REPORT_PROMPT_VERSION if deep else PROMPT_VERSION
+    def _analyse_messages(
+        self,
+        messages,
+        allowed_fact_ids,
+        address,
+        *,
+        deep=False,
+        prompt_version_override: str | None = None,
+    ):
+        version = prompt_version_override or (REPORT_PROMPT_VERSION if deep else PROMPT_VERSION)
         if self.completion is not None:
             try:
                 schema = copilot_report_schema(len(allowed_fact_ids)) if deep else output_schema(False)

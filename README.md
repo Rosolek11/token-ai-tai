@@ -70,10 +70,14 @@ zwracaja HTTP `422` z `{"detail":"INVALID_ADDRESS"}` przed rozpoczeciem analizy
 i wywolaniami dostawcow. Walidacja sprawdza format; nie potwierdza istnienia konta
 ani tego, czy adres nalezy do portfela lub tokena.
 
-`POST /analyses/wallet` zwraca `activity_summary` dla próbki do 20 najnowszych
-transakcji z Solscan. Podsumowanie zawiera liczbę transakcji według typu i
-statusu oraz zakres znanych dat w próbce. Pusta odpowiedź Solscan daje
-liczbę 0, a niedostępność źródła daje `activity_summary: null`.
+`POST /analyses/wallet` działa bez kluczy API, korzystając z publicznego `SOLANA_RPC_URL`
+oraz wyceny rynkowej DEX Screener (z linkami weryfikacyjnymi do `solscan.io`). Zwraca:
+`assets` (saldo SOL, tokeny SPL/Token-2022, kolekcje/NFT i wycenę USD), `activity_summary`
+dla próbki do 20 najnowszych transakcji (rozkład typów, statusów, opłat i zakres dat) oraz
+`behavior` (profil zachowania i deterministyczne przesłanki badawcze). Endpointy
+`POST /api/wallets/{address}/ai-analysis` i `GET /api/wallets/{address}/ai-analysis`
+generują i zwracają podsumowanie AI (OpenRouter / OpenAI / GitHub Copilot) na podstawie
+zwalidowanych faktów portfela.
 
 Odczyt danych od dostawcy ma limit czasu operacji HTTP wynoszący 2 sekundy.
 Odpowiedzi HTTP 429 i 5xx mogą zostać ponowione po rosnącym odstępie, do

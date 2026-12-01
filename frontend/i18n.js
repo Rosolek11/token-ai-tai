@@ -47,6 +47,14 @@
     [/^UNAVAILABLE \((.*)\)$/, (_, reason) => `NIEDOSTĘPNE (${part(reason)})`],
     [/^(.+) · Retrieved: (.*)$/, (_, status, time) => `${part(status)} · Pobrano: ${time}`],
     [/^(.+) · (Enabled|Disabled)$/, (_, title, value) => `${part(title)} · ${part(value)}`],
+    [/^Excludes (\d+) unpriced token\(s\)$/, (_, n) => `Bez ${n} niewycenionych tokenów`],
+    [/^(\d+) held token\(s\) have no active DEX Screener liquidity pair and are excluded from the USD total\.$/, (_, n) => `${n} posiadanych tokenów nie ma aktywnej pary na DEX Screener i nie wlicza się do sumy USD.`],
+    [/^Collectibles \/ NFTs: (\d+)$/, (_, n) => `Kolekcje / NFT: ${n}`],
+    [/^AI score: (\d+) \/ 100$/, (_, n) => `Ocena AI: ${n} / 100`],
+    [/^Sample window: (.+) → (.+)$/, (_, a, b) => `Okno próbki: ${a} → ${b}`],
+    [/^~(.+) tx\/day in sample · (\d+) programs$/, (_, rate, progs) => `~${rate} tx/dzień w próbce · ${progs} programów`],
+    [/^Fee: (.+)$/, (_, fee) => `Opłata: ${fee}`],
+    [/^(Swap|SOL transfer|Token transfer|Transfer|Stake|Create token account|Close account|Mint|Burn|Memo|Unknown): (\d+)$/, (_, t, n) => `${part(t)}: ${n}`],
   ];
   function part(text) {
     if (Object.hasOwn(dictionary, text)) return dictionary[text];

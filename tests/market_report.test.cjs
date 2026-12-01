@@ -20,9 +20,15 @@ function element() {
 }
 function page(fetchHandler = async () => { throw new Error('Unexpected request'); }, pathname = '/analysis') {
   const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example', 'analysis-scope', 'example-label',
-    'wallet-stage', 'wallet-message', 'wallet-retry',
+    'wallet-stage', 'wallet-message', 'wallet-retry', 'wallet-copy', 'wallet-refresh', 'wallet-solscan-link',
     'wallet-report', 'wallet-report-address', 'wallet-count', 'wallet-success', 'wallet-failed',
     'wallet-unknown', 'wallet-transactions', 'wallet-history-note',
+    'wallet-assets-section', 'wallet-total-usd', 'wallet-valuation-scope', 'wallet-sol-balance', 'wallet-sol-usd',
+    'wallet-token-count', 'wallet-tokens-usd', 'wallet-dominant-asset', 'wallet-nft-count', 'wallet-valuation-note', 'wallet-holdings-list',
+    'wallet-behavior-section', 'wallet-pace-badge', 'wallet-style-label', 'wallet-behavior-summary',
+    'wallet-swap-share', 'wallet-transfer-share', 'wallet-failure-rate', 'wallet-total-fees', 'wallet-cadence-note', 'wallet-signals-list',
+    'wallet-ai-section', 'wallet-ai-score', 'wallet-copilot-account', 'wallet-copilot-label', 'wallet-copilot-login', 'wallet-copilot-actions',
+    'wallet-ai-summary', 'wallet-ai-facts-wrap', 'wallet-ai-facts', 'wallet-type-breakdown', 'wallet-activity-window',
     'market-report', 'loading-state', 'error-state', 'report-content', 'refresh-report', 'refresh-label', 'report-last-updated',
     'retry-analysis', 'copy-address', 'report-address', 'report-stage', 'report-state-badge',
     'report-state-label', 'report-status', 'source-state', 'source-led', 'error-title',
@@ -252,12 +258,13 @@ test('wallet mode explains the scope, has its own example and routes to the wall
   assert.deepEqual(current.navigations, ['/wallet/' + wallet]);
 });
 
-function walletPage(report) {
+function walletPage(report, aiReport = { status: 'not_configured' }) {
   const calls = [];
   const current = page(async (url, options) => {
     calls.push({url, options});
-    return url === '/api/client-config' ? ok({apiBaseUrl:'https://api.example.test/'})
-      : ok({subject_type:'wallet', address, ...report});
+    if (url === '/api/client-config') return ok({apiBaseUrl:'https://api.example.test/'});
+    if (url.endsWith('/ai-analysis')) return ok(aiReport);
+    return ok({subject_type:'wallet', address, ...report});
   }, '/wallet/' + address);
   return {...current, calls};
 }
@@ -338,6 +345,69 @@ test('wallet report marks unknown coverage and skips links for malformed signatu
   await wallet();
   assert.match(elements['wallet-history-note'].textContent, /Full history could not be confirmed/);
   assert.equal(elements['wallet-transactions'].appended[0].appended.length, 2);
+});
+test('wallet report renders keyless RPC assets, behavioral signals and AI summary', async () => {
+  const { elements, wallet } = walletPage({
+    id: 'c0ffee00-0000-4000-8000-000000000011',
+    status: 'ok',
+    assets: {
+      status: 'ok',
+      sol_balance: 2.5,
+      sol_value_usd: 250,
+      sol_share_pct: 55.6,
+      fungible_token_count: 1,
+      priced_token_count: 1,
+      unpriced_token_count: 0,
+      nft_collectible_count: 2,
+      tokens_value_usd: 200,
+      total_portfolio_value_usd: 450,
+      top_holding_symbol: 'SOL',
+      top_holding_share_pct: 55.6,
+      valuation_complete: true,
+      tokens: [{
+        mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        token_standard: 'spl_token',
+        ui_amount: 200,
+        price_usd: 1,
+        value_usd: 200,
+        share_of_valued_portfolio_pct: 44.4,
+      }],
+    },
+    activity_summary: {
+      transaction_count: 1,
+      by_status: { success: 1 },
+      by_type: { swap: 1 },
+      total_fees_sol: 0.000015,
+    },
+    behavior: {
+      style: 'active_dex_trader',
+      style_label: 'Active DEX trader',
+      activity_pace: 'moderate',
+      summary: 'DEX swaps dominate recent activity.',
+      swap_share_pct: 100,
+      transfer_share_pct: 0,
+      failure_rate_pct: 0,
+      signals: [{ code: 'dex_exposure', severity: 'info', title: 'Direct DEX swap activity', description: 'AMM swaps observed.', evidence: '1 swap(s)' }],
+    },
+    history_limit: { is_truncated: false, history_complete: null },
+    transactions: [{ signature, timestamp, status: 'success', type: 'swap', primary_program: 'Jupiter', fee_sol: 0.000015 }],
+  }, {
+    status: 'completed',
+    score: 82,
+    summary: 'Portfel wykazuje przejrzystą strukturę SOL i USDC.',
+    fact_ids: ['assets.sol_balance'],
+  });
+  await wallet();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements['wallet-assets-section'].hidden, false);
+  assert.equal(elements['wallet-total-usd'].textContent, '$450.00');
+  assert.equal(elements['wallet-sol-balance'].textContent, '2.5 SOL');
+  assert.equal(elements['wallet-behavior-section'].hidden, false);
+  assert.equal(elements['wallet-style-label'].textContent, 'Active DEX trader');
+  assert.equal(elements['wallet-ai-score'].textContent, 'AI score: 82 / 100');
+  assert.equal(elements['wallet-ai-summary'].textContent, 'Portfel wykazuje przejrzystą strukturę SOL i USDC.');
 });
 test('report waits with spinner, hides old content and prevents parallel requests', async () => {
   let resolveConfig;
