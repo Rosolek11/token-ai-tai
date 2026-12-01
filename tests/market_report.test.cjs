@@ -233,20 +233,27 @@ test('example fills the address and clears validation errors', () => {
   assert.equal(current.elements.address.value, address);
   assert.equal(current.elements.address.focused, true);
 });
-test('wallet uses configured API and remains explicit about report availability', async () => {
-  const calls = [];
-  const current = page(async (url, options) => {
-    calls.push({url, options});
-    return calls.length === 1 ? ok({ apiBaseUrl: 'https://api.example.test/' }) : ok({subject_type:'wallet',address});
+for (const [scenario, activity_summary, state, message] of [
+  ['recent activity', { max_transactions: 20, transaction_count: 3, by_status: { success: 2, failed: 1 } }, 'success', /3 transactions.*up to 20.*Successful: 2, failed: 1, unknown status: 0/],
+  ['an empty window', { max_transactions: 20, transaction_count: 0 }, 'success', /no transactions.*up to 20/],
+  ['an unavailable source', null, 'error', /activity is unavailable from Solscan/],
+]) {
+  test(`wallet uses configured API and shows ${scenario}`, async () => {
+    const calls = [];
+    const current = page(async (url, options) => {
+      calls.push({url, options});
+      return calls.length === 1 ? ok({ apiBaseUrl: 'https://api.example.test/' }) : ok({ activity_summary });
+    });
+    current.form();
+    current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
+    await current.submit();
+    assert.equal(calls[1].url, 'https://api.example.test/analyses/wallet');
+    assert.deepEqual(JSON.parse(calls[1].options.body), {address});
+    assert.equal(current.elements['analysis-message'].dataset.state, state);
+    assert.match(current.elements['analysis-message'].textContent, message);
+    assert.equal(current.elements['analysis-submit'].disabled, false);
   });
-  current.form();
-  current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
-  await current.submit();
-  assert.equal(calls[1].url, 'https://api.example.test/analyses/wallet');
-  assert.deepEqual(JSON.parse(calls[1].options.body), {address});
-  assert.match(current.elements['analysis-message'].textContent, /coming in a later stage/);
-  assert.equal(current.elements['analysis-submit'].disabled, false);
-});
+}
 test('report waits with spinner, hides old content and prevents parallel requests', async () => {
   let resolveConfig;
   let calls = 0;

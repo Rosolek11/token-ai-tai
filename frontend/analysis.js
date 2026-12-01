@@ -33,10 +33,22 @@ form.addEventListener('submit', async (event) => {
   showMessage('Submitting wallet address…', 'pending');
   try {
     const base = await TokenAI.apiBase();
-    await TokenAI.requestJson(`${base}/analyses/wallet`, {
+    const report = await TokenAI.requestJson(`${base}/analyses/wallet`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address }),
     });
-    showMessage('Wallet address accepted. Wallet activity reports are coming in a later stage.', 'success');
+    const summary = report.activity_summary;
+    if (!summary) {
+      showMessage('Wallet activity is unavailable from Solscan.', 'error');
+    } else if (summary.transaction_count === 0) {
+      showMessage(`Solscan returned no transactions in the latest window (up to ${summary.max_transactions}).`, 'success');
+    } else {
+      const { success = 0, failed = 0, unknown = 0 } = summary.by_status;
+      showMessage(
+        `Solscan returned ${summary.transaction_count} transactions in the latest window (up to ${summary.max_transactions}). ` +
+        `Successful: ${success}, failed: ${failed}, unknown status: ${unknown}.`,
+        'success',
+      );
+    }
   } catch (error) { showMessage(error.message || 'The analysis service is unavailable. Please try again.', 'error'); }
   finally { resetSubmit(); }
 });
