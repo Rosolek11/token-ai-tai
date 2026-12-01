@@ -75,6 +75,13 @@ transakcji z Solscan. Podsumowanie zawiera liczbę transakcji według typu i
 statusu oraz zakres znanych dat w próbce. Pusta odpowiedź Solscan daje
 liczbę 0, a niedostępność źródła daje `activity_summary: null`.
 
+Odczyt danych od dostawcy ma limit czasu operacji HTTP wynoszący 2 sekundy.
+Odpowiedzi HTTP 429 i 5xx mogą zostać ponowione po rosnącym odstępie, do
+trzech prób łącznie na zapytanie. Jeśli `Retry-After` przekracza sekundę,
+aplikacja zwraca błąd bez ponawiania w tym samym żądaniu. Końcowy błąd HTTP
+jest logowany z nazwą dostawcy i kodem. Generowanie odpowiedzi AI nadal
+wykonuje jedno wywołanie.
+
 ## Dane rynkowe tokena
 
 Przykladowe zapytanie (Wrapped SOL):

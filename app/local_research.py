@@ -6,6 +6,8 @@ from typing import Iterator
 import httpx
 from fastapi import Request
 
+from app.provider_http import request_read_only
+
 
 def decimal_amount(value):
     if isinstance(value, bool) or value is None:
@@ -86,7 +88,10 @@ class LocalResearchClient:
         self.client, self.rpc_url = client, rpc_url
 
     def rpc(self, method, params):
-        response = self.client.post(self.rpc_url, json={'jsonrpc': '2.0', 'id': method, 'method': method, 'params': params})
+        response = request_read_only(
+            self.client, "solana_rpc", self.rpc_url, method="POST",
+            json={'jsonrpc': '2.0', 'id': method, 'method': method, 'params': params},
+        )
         response.raise_for_status()
         body = response.json()
         if isinstance(body, dict) and isinstance(body.get('error'), dict):

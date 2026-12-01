@@ -454,6 +454,7 @@ class AIAnalysisClient:
 
         use_bazaarlink = bool(self.bazaarlink_api_key)
         use_openrouter = not use_bazaarlink and bool(self.openrouter_api_key)
+        source = "bazaarlink" if use_bazaarlink else "openrouter" if use_openrouter else "openai"
         url, model = self.URL, MODEL
         headers = {"Authorization": f"Bearer {api_key}"}
         if use_bazaarlink:
@@ -485,8 +486,12 @@ class AIAnalysisClient:
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
         except httpx.TimeoutException:
+            logging.getLogger(__name__).warning("AI request failed source=%s code=timeout", source)
             return AIAnalysisResult(status="timeout", prompt_version=version)
         except httpx.HTTPStatusError as error:
+            logging.getLogger(__name__).warning(
+                "AI request failed source=%s code=%s", source, error.response.status_code
+            )
             if use_bazaarlink:
                 reason = {
                     401: "bazaarlink_invalid_api_key",

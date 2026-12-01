@@ -5,6 +5,7 @@ import httpx
 from fastapi import Request
 from pydantic import BaseModel, BeforeValidator, Field, TypeAdapter
 
+from app.provider_http import request_read_only
 from app.source_cache import SourceCache
 
 
@@ -60,6 +61,7 @@ class TokenMarketData(MarketMetrics):
     updated_at: datetime | None
     status: Literal["ok", "no_data", "unavailable"]
     reason: Literal["timeout", "source_error"] | None = None
+    http_status: int | None = None
     primary_pair_address: str | None = None
     pairs: list[MarketPair]
 
@@ -100,7 +102,9 @@ class _DexScreenerPair(BaseModel):
 
 
 class MarketDataError(Exception):
-    pass
+    def __init__(self, message: str, *, http_status: int | None = None) -> None:
+        super().__init__(message)
+        self.http_status = http_status
 
 
 class MarketDataTimeout(MarketDataError):
@@ -124,13 +128,17 @@ class DexScreenerClient:
 
         source_url = f"{self.BASE_URL}/{address}"
         try:
-            response = self.client.get(source_url)
+            response = request_read_only(self.client, "dexscreener", source_url)
             response.raise_for_status()
             source_pairs = TypeAdapter(list[_DexScreenerPair] | None).validate_python(
                 response.json()
             )
         except httpx.TimeoutException as error:
             raise MarketDataTimeout("DexScreener request timed out") from error
+        except httpx.HTTPStatusError as error:
+            raise MarketDataError(
+                "DexScreener data is unavailable", http_status=error.response.status_code
+            ) from error
         except (httpx.HTTPError, ValueError) as error:
             raise MarketDataError("DexScreener data is unavailable or invalid") from error
 

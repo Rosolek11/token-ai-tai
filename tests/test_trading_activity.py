@@ -44,7 +44,7 @@ def test_report_survives_optional_provider(status, payload, expected, count):
             assert report["market_data"]["volume_24h_usd"] == 144375727.36
             assert report["gmgn_activity"]["status"] == expected
             assert report["gmgn_activity"]["sniper_count"] == count
-            assert len(requests) == 1
+            assert len(requests) == (3 if status in (429, 500) else 1)
             assert requests[0].headers["X-APIKEY"] == "test-key"
             assert requests[0].url.params["address"] == ADDRESS
             assert requests[0].method == "GET"

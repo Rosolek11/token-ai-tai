@@ -8,6 +8,7 @@ from fastapi import Request
 from pydantic import BaseModel, BeforeValidator, Field
 
 from app.source_data import NormalizedSourceData, SourceRecorder
+from app.provider_http import request_read_only
 from app.config import Settings
 from app.market_data import (
     OptionalAmount,
@@ -293,7 +294,7 @@ class SecurityDataClient:
         now = datetime.now(timezone.utc)
         request_headers = {"Accept": "application/json", **(headers or {})}
         try:
-            response = self.client.get(url, headers=request_headers)
+            response = request_read_only(self.client, source, url, headers=request_headers)
         except httpx.TimeoutException:
             return (
                 SecuritySourceStatus(

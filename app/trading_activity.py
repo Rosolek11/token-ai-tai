@@ -9,6 +9,7 @@ from fastapi import Request
 from pydantic import BaseModel
 
 from app.market_data import OptionalCount, get_dexscreener_client
+from app.provider_http import request_read_only
 
 
 class GmgnActivity(BaseModel):
@@ -17,6 +18,7 @@ class GmgnActivity(BaseModel):
     updated_at: datetime
     status: Literal["ok", "no_data", "not_configured", "unauthorized", "rate_limited", "unavailable"]
     reason: str | None = None
+    http_status: int | None = None
     sniper_count: OptionalCount = None
 
 
@@ -34,11 +36,14 @@ class GmgnClient:
         if not self.api_key:
             return result
         try:
-            response = self.client.get(
+            response = request_read_only(
+                self.client,
+                "gmgn",
                 result.source_url,
                 params={"chain": "sol", "address": address, "timestamp": int(time()), "client_id": str(uuid4())},
                 headers={"X-APIKEY": self.api_key},
             )
+            result.http_status = response.status_code
             if response.status_code in (401, 403, 429):
                 result.status = "rate_limited" if response.status_code == 429 else "unauthorized"
                 result.reason = "rate_limited" if response.status_code == 429 else "access_denied"
@@ -60,6 +65,7 @@ class GmgnClient:
                 updated_at=result.updated_at,
                 status="ok" if data.get("sniper_count") is not None else "no_data",
                 reason=None,
+                http_status=response.status_code,
                 sniper_count=data.get("sniper_count"),
             )
         except httpx.TimeoutException:

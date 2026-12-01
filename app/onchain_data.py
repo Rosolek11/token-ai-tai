@@ -15,6 +15,7 @@ from app.market_data import (
     get_dexscreener_client,
     normalize_optional_number,
 )
+from app.provider_http import request_read_only
 from app.source_cache import SourceCache
 
 OnChainStatus = Literal[
@@ -181,7 +182,9 @@ class SolscanClient:
             return "not_configured", "missing_api_key", None, None
 
         try:
-            response = self.client.get(
+            response = request_read_only(
+                self.client,
+                "solscan",
                 url,
                 params=params,
                 headers={

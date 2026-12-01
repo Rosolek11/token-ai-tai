@@ -79,7 +79,7 @@ def test_token_report_fetches_pairs_and_records_source(
     request = http_handler.call_args.args[0]
     assert request.method == "GET"
     assert str(request.url) == SOURCE_URL
-    assert request.extensions["timeout"]["read"] == 10.0
+    assert request.extensions["timeout"]["read"] == 2.0
 
 
 def test_report_can_return_onchain_data_when_market_times_out(
@@ -423,6 +423,8 @@ def test_consecutive_analyses_do_not_reuse_old_metrics(
     http_handler.side_effect = [
         httpx.Response(200, json=source_pairs),
         httpx.Response(503),
+        httpx.Response(503),
+        httpx.Response(503),
         httpx.Response(200, json=[]),
         httpx.Response(200, json=[source_pairs[1]]),
     ]
@@ -436,7 +438,7 @@ def test_consecutive_analyses_do_not_reuse_old_metrics(
     assert empty.json()["market_data"]["pairs"] == []
     assert recovered.json()["market_data"]["price_usd"] == 106.6
     assert populated.json()["id"] != recovered.json()["id"]
-    assert http_handler.call_count == 4
+    assert http_handler.call_count == 6
 
 
 @pytest.mark.parametrize("fails", [False, True])
