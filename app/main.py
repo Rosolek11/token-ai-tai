@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -18,6 +18,12 @@ from app.trading_activity import GmgnActivity, GmgnClient, get_gmgn_client
 from app.config import Settings
 from app import github_auth
 from app.ai_analysis import AIAnalysisClient, AIAnalysisResult, get_ai_client
+from app.analysis_history import (
+    AnalysisHistoryPage,
+    AnalysisHistoryStore,
+    SubjectType,
+    get_history_store,
+)
 from app.local_research import LocalResearchClient, get_local_research_client
 from app.listing_data import ListingClient, ListingStatus, get_listing_client
 from app.market_data import (
@@ -62,6 +68,7 @@ app = FastAPI(
     description="API MVP do analizy adresow Solany. Wyniki sa przeslankami, nie porada inwestycyjna.",
 )
 app.state.settings = Settings.from_env()
+app.state.history_store = AnalysisHistoryStore(app.state.settings.database_url)
 app.state.source_cache = SourceCache()
 app.state.github_sessions = github_auth.GitHubSessions()
 app.include_router(github_auth.router)
@@ -190,9 +197,10 @@ def report_history_page() -> FileResponse:
 def analyse_wallet(
     payload: AnalysisRequest,
     wallet_provider: SolscanWalletClient = Depends(get_wallet_client),
+    history_store: AnalysisHistoryStore = Depends(get_history_store),
 ) -> WalletReportResponse:
     wallet_data = wallet_provider.fetch_wallet_transactions(payload.address)
-    return WalletReportResponse(
+    report = WalletReportResponse(
         id=str(uuid4()),
         subject_type="wallet",
         address=payload.address,
@@ -204,6 +212,14 @@ def analyse_wallet(
         history_limit=wallet_data.history_limit,
         activity_summary=summarize_wallet_activity(wallet_data),
     )
+    history_store.save(
+        report_id=report.id,
+        address=report.address,
+        subject_type="wallet",
+        created_at=report.created_at,
+        status=report.status,
+    )
+    return report
 
 
 @app.post("/analyses/token", response_model=TokenReportResponse, status_code=201)
@@ -213,6 +229,7 @@ def analyse_token(
     gmgn: GmgnClient = Depends(get_gmgn_client),
     security_provider: SecurityDataClient = Depends(get_security_client),
     solscan: SolscanClient = Depends(get_solscan_client),
+    history_store: AnalysisHistoryStore = Depends(get_history_store),
     allow_partial: bool = False,
     provider_timeout: float | None = None,
 ) -> TokenReportResponse:
@@ -255,11 +272,36 @@ def analyse_token(
         source_errors=combined.source_errors,
         errors=combined.source_errors,
     )
+    history_store.save(
+        report_id=report.id,
+        address=report.address,
+        subject_type="token",
+        created_at=report.created_at,
+        status=report.status,
+    )
     with _report_lock:
         _recent_reports[report.id] = (monotonic(), report)
         if len(_recent_reports) > REPORT_CACHE_SIZE:
             _recent_reports.popitem(last=False)
     return report
+
+
+@app.get("/analyses/history", response_model=AnalysisHistoryPage)
+def get_analysis_history(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    subject_type: SubjectType | None = Query(default=None),
+    address: str | None = Query(default=None),
+    history_store: AnalysisHistoryStore = Depends(get_history_store),
+) -> AnalysisHistoryPage:
+    if address is not None:
+        validate_solana_address(address)
+    return history_store.list_entries(
+        page=page,
+        page_size=page_size,
+        subject_type=subject_type,
+        address=address,
+    )
 
 
 @app.get("/api/tokens/{address}/security", response_model=TokenSecurityData)
