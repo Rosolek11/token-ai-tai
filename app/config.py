@@ -30,9 +30,14 @@ class Settings:
     public_origin: str = "http://localhost:8000"
     github_local_setup: bool = False
     github_app: bool = False
+    app_env: str = "development"
 
     @classmethod
     def from_env(cls) -> "Settings":
+        app_env = environ.get("APP_ENV", "development").strip().lower()
+        if app_env not in {"development", "staging", "production"}:
+            raise ValueError("APP_ENV must be development, staging, or production")
+
         public_api_base_url = environ.get("PUBLIC_API_BASE_URL", "").strip().rstrip("/")
         if public_api_base_url and not public_api_base_url.startswith(("http://", "https://")):
             raise ValueError("PUBLIC_API_BASE_URL must be an HTTP(S) URL or empty")
@@ -50,6 +55,12 @@ class Settings:
                 or origin.scheme == "http" and origin.hostname not in LOOPBACK_HOSTS
                 or public_origin != f"{origin.scheme}://{origin.netloc}"):
             raise ValueError("TAI_PUBLIC_ORIGIN must be an HTTPS origin or an HTTP loopback origin")
+
+        if app_env == "production":
+            if origin.scheme != "https":
+                raise ValueError("TAI_PUBLIC_ORIGIN must use HTTPS in production")
+            if environ.get("GITHUB_LOCAL_SETUP") == "1":
+                raise ValueError("GITHUB_LOCAL_SETUP must be disabled in production")
 
         local_setup = (environ.get("GITHUB_LOCAL_SETUP") == "1" and origin.scheme == "http"
                        and origin.hostname in LOOPBACK_HOSTS)
@@ -83,4 +94,5 @@ class Settings:
             public_origin=public_origin,
             github_local_setup=local_setup,
             github_app=github_app,
+            app_env=app_env,
         )
