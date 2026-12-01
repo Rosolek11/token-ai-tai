@@ -1,0 +1,105 @@
+{
+  "provider": "solscan",
+  "address": "So11111111111111111111111111111111111111112",
+  "scenarios": {
+    "success": {
+      "status_code": 200,
+      "meta": {
+        "success": true,
+        "data": {
+          "address": "So11111111111111111111111111111111111111112",
+          "name": "Wrapped SOL",
+          "symbol": "SOL",
+          "decimals": 9,
+          "holder": 485210,
+          "supply": "1000000000000000",
+          "circulating_supply": 1000000.0,
+          "price": 176.42
+        }
+      },
+      "holders": {
+        "success": true,
+        "data": {
+          "total": 485210,
+          "items": [
+            {
+              "address": "HolderAcc1111111111111111111111111111111111",
+              "owner": "OwnerWal11111111111111111111111111111111111",
+              "amount": 120000000000000,
+              "decimals": 9,
+              "rank": 1,
+              "value": 21170400.0
+            }
+          ]
+        }
+      },
+      "wallet_transactions": {
+        "success": true,
+        "data": [
+          {
+            "tx_hash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn",
+            "block_time": 1730000100,
+            "status": "Success",
+            "fee": 5000,
+            "parsed_instructions": [
+              {
+                "type": "transfer",
+                "program": "system"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "missing_field": {
+      "status_code": 200,
+      "meta": {
+        "success": true,
+        "data": {
+          "address": "So11111111111111111111111111111111111111112"
+        }
+      },
+      "holders": {
+        "success": true,
+        "data": {
+          "items": []
+        }
+      },
+      "wallet_transactions": {
+        "success": true,
+        "data": [
+          {
+            "tx_hash": "4sGjMW1sUnHzSxGspuhpqLDx6wiyjNtZAMdL4VZHirAn"
+          }
+        ]
+      }
+    },
+    "http_401": {
+      "status_code": 401,
+      "body": {
+        "success": false,
+        "errors": {
+          "code": 401,
+          "message": "Unauthorized"
+        }
+      }
+    },
+    "http_429": {
+      "status_code": 429,
+      "headers": {
+        "Retry-After": "45"
+      },
+      "body": {
+        "success": false,
+        "errors": {
+          "code": 429,
+          "message": "Too many requests"
+        }
+      }
+    },
+    "timeout": {
+      "exception": "timeout",
+      "detail": "Solscan request timed out"
+    }
+  }
+}

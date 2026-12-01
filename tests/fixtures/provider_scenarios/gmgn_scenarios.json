@@ -1,0 +1,58 @@
+{
+  "provider": "gmgn",
+  "address": "So11111111111111111111111111111111111111112",
+  "scenarios": {
+    "success": {
+      "status_code": 200,
+      "body": {
+        "code": 0,
+        "msg": "success",
+        "data": {
+          "address": "So11111111111111111111111111111111111111112",
+          "sniper_count": 3,
+          "security": {
+            "address": "So11111111111111111111111111111111111111112",
+            "is_honeypot": false,
+            "renounced_mint": true,
+            "renounced_freeze_account": true,
+            "sniper_count": 3,
+            "holder_count": 485210
+          }
+        }
+      }
+    },
+    "missing_field": {
+      "status_code": 200,
+      "body": {
+        "code": 0,
+        "msg": "success",
+        "data": {
+          "security": {
+            "address": "So11111111111111111111111111111111111111112"
+          }
+        }
+      }
+    },
+    "http_401": {
+      "status_code": 401,
+      "body": {
+        "code": 401,
+        "msg": "invalid api key"
+      }
+    },
+    "http_429": {
+      "status_code": 429,
+      "headers": {
+        "Retry-After": "60"
+      },
+      "body": {
+        "code": 429,
+        "msg": "rate limit exceeded"
+      }
+    },
+    "timeout": {
+      "exception": "timeout",
+      "detail": "GMGN request timed out"
+    }
+  }
+}
