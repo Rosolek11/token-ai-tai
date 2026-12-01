@@ -12,7 +12,7 @@ window.ReportHistory = (() => {
       return ['ok', 'no_data', 'unavailable'].includes(market?.status) && Array.isArray(market.pairs)
         && market.pairs.every(pair => pair && typeof pair === 'object');
     }
-    return type === 'wallet' && ['ok', 'no_data'].includes(report.status) && Boolean(report.activity_summary)
+    return type === 'wallet' && ['ok', 'partial', 'no_data'].includes(report.status) && Boolean(report.activity_summary)
       && Array.isArray(report.transactions) && report.transactions.every(tx => tx && typeof tx === 'object');
   }
 

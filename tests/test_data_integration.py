@@ -22,7 +22,7 @@ from app.market_data import (
 from app.onchain_data import SolscanClient, get_solscan_client
 from app.security_data import SecurityDataClient, get_security_client
 from app.trading_activity import GmgnClient, get_gmgn_client
-from app.wallet_data import SolscanWalletClient, summarize_wallet_activity
+from app.wallet_data import SolanaWalletClient, summarize_wallet_activity
 
 EXAMPLE_SOLANA_ADDRESS = "So11111111111111111111111111111111111111112"
 SCENARIOS_DIR = Path(__file__).parent / "fixtures" / "provider_scenarios"
@@ -303,8 +303,28 @@ def test_solscan_token_and_wallet_success_scenario() -> None:
         onchain = SolscanClient(
             http_client, api_key="ci-mock-solscan-key"
         ).fetch_token_onchain(EXAMPLE_SOLANA_ADDRESS)
-        wallet = SolscanWalletClient(
-            http_client, api_key="ci-mock-solscan-key"
+
+    rpc_transport = httpx.MockTransport(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": [
+                    {
+                        "signature": "5" * 87,
+                        "slot": 300000001,
+                        "blockTime": 1731870000,
+                        "err": None,
+                        "type": "transfer",
+                    }
+                ],
+            },
+        )
+    )
+    with httpx.Client(transport=rpc_transport) as wallet_http:
+        wallet = SolanaWalletClient(
+            wallet_http, parse_details=False
         ).fetch_wallet_transactions(EXAMPLE_SOLANA_ADDRESS)
 
     assert onchain.status == "ok"
@@ -326,8 +346,20 @@ def test_solscan_token_and_wallet_missing_field_scenario() -> None:
         onchain = SolscanClient(
             http_client, api_key="ci-mock-solscan-key"
         ).fetch_token_onchain(EXAMPLE_SOLANA_ADDRESS)
-        wallet = SolscanWalletClient(
-            http_client, api_key="ci-mock-solscan-key"
+
+    rpc_sparse = httpx.MockTransport(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": [{"signature": "5" * 87, "blockTime": None}],
+            },
+        )
+    )
+    with httpx.Client(transport=rpc_sparse) as wallet_http:
+        wallet = SolanaWalletClient(
+            wallet_http, parse_details=False
         ).fetch_wallet_transactions(EXAMPLE_SOLANA_ADDRESS)
 
     assert onchain.status in {"ok", "partial", "no_data"}
@@ -360,8 +392,8 @@ def test_solscan_token_and_wallet_error_scenarios(
         onchain = SolscanClient(
             http_client, api_key="ci-mock-solscan-key"
         ).fetch_token_onchain(EXAMPLE_SOLANA_ADDRESS)
-        wallet = SolscanWalletClient(
-            http_client, api_key="ci-mock-solscan-key"
+        wallet = SolanaWalletClient(
+            http_client, parse_details=False
         ).fetch_wallet_transactions(EXAMPLE_SOLANA_ADDRESS)
 
     for result in (onchain, wallet):

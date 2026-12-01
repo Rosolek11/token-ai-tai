@@ -694,6 +694,93 @@ Sign out|Wyloguj się
 Sign in to run the analysis with your own Copilot account.|Zaloguj się, aby uruchomić analizę na własnym koncie Copilot.
 Sign in with GitHub|Zaloguj się przez GitHub
 GitHub account status is unavailable. Refresh the report to try again.|Nie można sprawdzić sesji GitHub. Odśwież raport, aby spróbować ponownie.
+Inspect a public Solana wallet activity, holdings, behavioral signals and AI report.|Sprawdź aktywność publicznego portfela Solana, posiadane aktywa, przesłanki zachowania i raport AI.
+ON-CHAIN WALLET INTELLIGENCE|ANALIZA PORTFELA ON-CHAIN
+READ ONLY · KEYLESS RPC|TYLKO ODCZYT · DARMOWE RPC
+On-chain balances, token exposure, behavioral patterns and recent public transactions from Solana RPC and DEX Screener.|Salda on-chain, ekspozycja tokenowa, wzorce zachowania i ostatnie publiczne transakcje z Solana RPC oraz DEX Screener.
+↻ Refresh|↻ Odśwież
+Solscan ↗|Solscan ↗
+01 / PORTFOLIO & EXPOSURE|01 / PORTFEL I EKSPOZYCJA
+Assets & USD valuation|Aktywa i wycena USD
+Solana RPC · DEX Screener|Solana RPC · DEX Screener
+Valued portfolio|Wyceniony portfel
+Market-priced holdings|Aktywa z wyceną rynkową
+All held assets priced|Wyceniono wszystkie aktywa
+Native SOL|Natywne SOL
+Native balance|Saldo natywne
+Fungible tokens|Tokeny zamienne
+SPL & Token-2022|SPL i Token-2022
+Dominant asset|Dominujące aktywo
+Share of valued portfolio|Udział w wycenionym portfelu
+TOKEN HOLDINGS|POSIADANE TOKENY
+EMPTY|PUSTE
+No fungible SPL tokens held|Brak tokenów SPL w portfelu
+Only native SOL or zero-balance token accounts were found on this address.|Na tym adresie znaleziono wyłącznie natywne SOL lub puste konta tokenowe.
+Unpriced on DEX Screener|Brak wyceny na DEX Screener
+DEX Screener pricing was unavailable; token quantities are shown without USD valuation.|Wycena z DEX Screener była niedostępna; ilości tokenów pokazano bez wartości USD.
+Some SPL token accounts could not be fetched from Solana RPC; portfolio view is partial.|Nie udało się pobrać części kont tokenowych z Solana RPC; widok portfela jest częściowy.
+02 / BEHAVIOR & RESEARCH SIGNALS|02 / ZACHOWANIE I PRZESŁANKI
+Behavioral profile|Profil zachowania
+SAMPLE WINDOW|OKNO PRÓBKI
+NO RECENT TXS|BRAK OSTATNICH TX
+LOW PACE|NISKIE TEMPO
+MODERATE PACE|UMIARKOWANE TEMPO
+HIGH PACE|WYSOKIE TEMPO
+BURST PACE|SERYJNE TEMPO
+OBSERVED ACTIVITY STYLE|ZAOBSERWOWANY STYL AKTYWNOŚCI
+Insufficient data|Niewystarczające dane
+Passive holder|Pasywny posiadacz
+Inactive wallet|Nieaktywny portfel
+High-frequency / automated activity|Wysoka częstotliwość / aktywność automatyczna
+Active DEX trader|Aktywny trader DEX
+Low-turnover holder|Posiadacz o niskim obrocie
+Transfer-oriented wallet|Portfel transferowy
+Unclassified recent activity|Niesklasyfikowana aktywność
+Mixed on-chain activity|Mieszana aktywność on-chain
+DEX swap share|Udział swapów DEX
+Of classified sample txs|Wśród sklasyfikowanych tx w próbce
+Transfer share|Udział transferów
+Direct SOL & token transfers|Bezpośrednie transfery SOL i tokenów
+Failure rate|Wskaźnik błędów
+Reverted transactions in sample|Odrzucone transakcje w próbce
+Sampled fees|Opłaty w próbce
+Network fees in decoded txs|Opłaty sieciowe w zdekodowanych tx
+OBSERVED SIGNALS|ZAOBSERWOWANE PRZESŁANKI
+No notable anomalies in sample|Brak szczególnych anomalii w próbce
+Observed activity falls within standard wallet usage.|Zaobserwowana aktywność mieści się w typowym sposobie użycia portfela.
+Burst transaction cadence|Seryjne tempo transakcji
+Multiple transactions occurred within minutes, typical for trading bots, scripts or active DEX sessions.|Wiele transakcji w ciągu kilku minut — typowe dla botów, skryptów lub intensywnej sesji DEX.
+High failed transaction rate|Wysoki odsetek nieudanych transakcji
+Over a third of sampled transactions failed on-chain (often tight slippage, contested pools or automated retries).|Ponad jedna trzecia badanych transakcji zakończyła się błędem (często ciasny slippage, obciążone pule lub automatyczne ponowienia).
+Elevated transaction failures|Podwyższona liczba błędów transakcji
+Noticeable share of reverted transactions in the recent sample.|Zauważalny udział odrzuconych transakcji w badanej próbce.
+Clean execution in sample|Bezproblemowe wykonanie w próbce
+All sampled recent transactions finalized without execution errors.|Wszystkie zbadane ostatnie transakcje zakończyły się powodzeniem.
+Direct DEX swap activity|Bezpośrednia aktywność na DEX
+Wallet interacts directly with Solana AMMs or aggregators in the sampled window.|Portfel wchodzi w bezpośrednie interakcje z pulami AMM lub agregatorami Solany w badanej próbce.
+Low native SOL fee reserve|Niska rezerwa SOL na opłaty
+Wallet holds SPL tokens while native SOL balance is below 0.005 SOL needed for sustained network fees.|Portfel posiada tokeny SPL, ale saldo SOL jest poniżej 0.005 SOL potrzebnych na opłaty sieciowe.
+Concentrated valued exposure|Skoncentrowana ekspozycja
+A single asset dominates the market-priced portion of this wallet.|Jedno aktywo dominuje w wycenionej rynkowo części tego portfela.
+Unpriced or illiquid token accounts|Niewycenione lub niepłynne konta tokenowe
+Several held SPL mints have no active Solana liquidity pair on DEX Screener (possible dust, airdrops or inactive tokens).|Kilka posiadanych tokenów SPL nie ma aktywnej pary płynności na DEX Screener (możliwy dust, airdropy lub nieaktywne tokeny).
+Bounded transaction sample|Ograniczona próbka transakcji
+Metrics reflect only the most recent sampled transactions, not the wallet's full historical ledger.|Wskaźniki dotyczą wyłącznie najnowszej pobranej próbki transakcji, a nie pełnej historii portfela.
+03 / AI INTERPRETATION|03 / INTERPRETACJA AI
+Run a new wallet analysis to generate an AI report.|Uruchom nową analizę portfela, aby wygenerować raport AI.
+04 / TRANSACTION SAMPLE|04 / PRÓBKA TRANSAKCJI
+Solana RPC · Solscan links|Solana RPC · Odnośniki Solscan
+Wallet activity is unavailable from Solana RPC.|Dane o aktywności portfela z Solana RPC są niedostępne.
+Swap|Swap
+SOL transfer|Transfer SOL
+Token transfer|Transfer tokena
+Transfer|Transfer
+Stake|Staking
+Create token account|Utworzenie konta tokenowego
+Close account|Zamknięcie konta
+Mint|Emisja
+Burn|Spalenie
+Memo|Notatka
 `;
   const dictionary = Object.fromEntries(entries.trim().split('\n').map(line => line.split('|')));
   root.TokenTranslations = dictionary;

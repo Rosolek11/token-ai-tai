@@ -51,6 +51,7 @@ class OAuthAttempt:
 class SetupAttempt:
     address: str
     expires_at: float
+    subject: str = "token"
 
 
 class GitHubSessions:
@@ -122,19 +123,25 @@ def session_status(request: Request, response: Response) -> dict:
 
 
 @router.get("/login")
-def login(request: Request, address: str = "") -> Response:
+def login(request: Request, address: str = "", subject: str = "token") -> Response:
     settings = request.app.state.settings
     if not configured(settings) and not setup_available(request):
         raise HTTPException(503, "GITHUB_OAUTH_NOT_CONFIGURED", headers=PRIVATE_HEADERS)
     address = address if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", address) else ""
-    query = "?" + urlencode({"address": address}) if address else ""
+    subject = "wallet" if subject == "wallet" else "token"
+    params = {}
+    if address:
+        params["address"] = address
+    if subject == "wallet":
+        params["subject"] = "wallet"
+    query = "?" + urlencode(params) if params else ""
     if request.url.netloc != urlsplit(settings.public_origin).netloc:
         return redirect(f"{settings.public_origin}{router.prefix}/login{query}")
     if not configured(settings):
-        return begin_setup(request, address)
+        return begin_setup(request, address, subject=subject)
 
     state, verifier = token_urlsafe(32), token_urlsafe(48)
-    destination = f"/token/{address}" if address else "/analysis"
+    destination = f"/{subject}/{address}" if address else "/analysis"
     registry = request.app.state.github_sessions
     registry.access(registry.attempts, state, add=OAuthAttempt(verifier, destination, monotonic() + OAUTH_AGE))
     challenge = base64.urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
@@ -150,12 +157,12 @@ def callback_url(settings) -> str:
     return f"{settings.public_origin}{router.prefix}/callback"
 
 
-def begin_setup(request: Request, address: str) -> HTMLResponse:
+def begin_setup(request: Request, address: str, *, subject: str = "token") -> HTMLResponse:
     settings = request.app.state.settings
     origin = settings.public_origin
     state = token_urlsafe(32)
     registry = request.app.state.github_sessions
-    registry.access(registry.setups, state, add=SetupAttempt(address, monotonic() + OAUTH_AGE))
+    registry.access(registry.setups, state, add=SetupAttempt(address, monotonic() + OAUTH_AGE, subject=subject))
     manifest = json.dumps({
         "name": f"Token AI {state[:8]}", "url": origin,
         "description": "Sign in to Token AI and run analysis using your own GitHub Copilot subscription.",
@@ -222,7 +229,8 @@ def setup_callback(request: Request, state: str = "", code: str = "") -> Respons
     if attempt is None:
         raise HTTPException(400, "GITHUB_SETUP_STATE_INVALID", headers=PRIVATE_HEADERS)
 
-    destination = f"/token/{attempt.address}?github=setup_failed#ai" if attempt.address else "/analysis?github=setup_failed"
+    subj = "wallet" if attempt.subject == "wallet" else "token"
+    destination = f"/{subj}/{attempt.address}?github=setup_failed#ai" if attempt.address else "/analysis?github=setup_failed"
     with registry.setup_lock:
         if setup_available(request) and code:
             try:
@@ -234,8 +242,13 @@ def setup_callback(request: Request, state: str = "", code: str = "") -> Respons
                 pass
         if configured(request.app.state.settings):
             destination = f"{router.prefix}/login"
+            params = {}
             if attempt.address:
-                destination += "?" + urlencode({"address": attempt.address})
+                params["address"] = attempt.address
+            if subj == "wallet":
+                params["subject"] = "wallet"
+            if params:
+                destination += "?" + urlencode(params)
     response = redirect(destination)
     response.delete_cookie(SETUP_COOKIE, httponly=True)
     return response
@@ -278,7 +291,7 @@ def callback(request: Request, state: str = "", code: str = "") -> RedirectRespo
     if attempt is None:
         raise HTTPException(400, "GITHUB_OAUTH_STATE_INVALID", headers=PRIVATE_HEADERS)
     destination = attempt.destination
-    report = destination.startswith("/token/")
+    report = destination.startswith(("/token/", "/wallet/"))
     response = redirect(destination + ("?github=login_failed#ai" if report else "?github=login_failed"))
     if code:
         try:

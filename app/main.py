@@ -51,8 +51,11 @@ from app.source_data import (
     combine_token_sources,
 )
 from app.wallet_data import (
+    SolanaWalletClient,
     SolscanWalletClient,
     WalletActivitySummary,
+    WalletAssetsData,
+    WalletBehaviorProfile,
     WalletDataStatus,
     WalletHistoryLimit,
     WalletTransaction,
@@ -122,10 +125,14 @@ class AnalysisResponse(BaseModel):
 
 class WalletReportResponse(AnalysisResponse):
     status: WalletDataStatus = "ok"
+    copilot_enabled: bool = False
     wallet_data: WalletTransactionsData
+    assets: WalletAssetsData | None = None
     transactions: list[WalletTransaction] = Field(default_factory=list)
     history_limit: WalletHistoryLimit
     activity_summary: WalletActivitySummary | None = None
+    behavior: WalletBehaviorProfile | None = None
+    sources_status: dict[str, str] = Field(default_factory=dict)
 
 
 class TokenReportResponse(AnalysisResponse):
@@ -222,21 +229,40 @@ def report_history_page() -> FileResponse:
 @app.post("/analyses/wallet", response_model=WalletReportResponse, status_code=201)
 def analyse_wallet(
     payload: AnalysisRequest,
-    wallet_provider: SolscanWalletClient = Depends(get_wallet_client),
+    wallet_provider: SolanaWalletClient = Depends(get_wallet_client),
     history_store: AnalysisHistoryStore = Depends(get_history_store),
 ) -> WalletReportResponse:
-    wallet_data = wallet_provider.fetch_wallet_transactions(payload.address)
+    if hasattr(wallet_provider, "fetch_wallet_report"):
+        snapshot = wallet_provider.fetch_wallet_report(payload.address)
+        wallet_data = snapshot.wallet_data
+        assets = snapshot.assets
+        summary = snapshot.activity_summary
+        behavior = snapshot.behavior
+        overall_status = snapshot.status
+        sources_status = snapshot.sources_status
+    else:
+        wallet_data = wallet_provider.fetch_wallet_transactions(payload.address)
+        assets = None
+        summary = summarize_wallet_activity(wallet_data)
+        behavior = None
+        overall_status = wallet_data.status
+        sources_status = {"solana_rpc_transactions": wallet_data.status}
+
     report = WalletReportResponse(
         id=str(uuid4()),
         subject_type="wallet",
         address=payload.address,
         created_at=datetime.now(timezone.utc),
         disclaimer="Analiza ma charakter informacyjny i wymaga wlasnej weryfikacji.",
-        status=wallet_data.status,
+        status=overall_status,
+        copilot_enabled=github_auth.enabled(app.state.settings),
         wallet_data=wallet_data,
+        assets=assets,
         transactions=wallet_data.transactions,
         history_limit=wallet_data.history_limit,
-        activity_summary=summarize_wallet_activity(wallet_data),
+        activity_summary=summary,
+        behavior=behavior,
+        sources_status=sources_status,
     )
     history_store.save(
         report_id=report.id,
@@ -245,6 +271,10 @@ def analyse_wallet(
         created_at=report.created_at,
         status=report.status,
     )
+    with _report_lock:
+        _recent_reports[report.id] = (monotonic(), report)
+        if len(_recent_reports) > REPORT_CACHE_SIZE:
+            _recent_reports.popitem(last=False)
     return report
 
 
@@ -413,10 +443,80 @@ def get_token_onchain_report(
 @app.get("/api/wallets/{address}/transactions", response_model=WalletTransactionsData)
 def get_wallet_transactions_report(
     address: str,
-    wallet_provider: SolscanWalletClient = Depends(get_wallet_client),
+    wallet_provider: SolanaWalletClient = Depends(get_wallet_client),
 ) -> WalletTransactionsData:
     validate_solana_address(address)
     return wallet_provider.fetch_wallet_transactions(address)
+
+
+@app.get("/api/wallets/{address}/assets", response_model=WalletAssetsData)
+def get_wallet_assets_report(
+    address: str,
+    wallet_provider: SolanaWalletClient = Depends(get_wallet_client),
+) -> WalletAssetsData:
+    validate_solana_address(address)
+    return wallet_provider.fetch_wallet_assets(address)
+
+
+@app.post("/api/wallets/{address}/ai-analysis", response_model=AIAnalysisResult)
+def analyse_wallet_facts(
+    address: str,
+    wallet_provider: SolanaWalletClient = Depends(get_wallet_client),
+    ai: AIAnalysisClient = Depends(get_ai_client),
+    request: AIReportRequest | None = None,
+) -> AIAnalysisResult:
+    validate_solana_address(address)
+    if request is not None and request.report_id is not None:
+        with _report_lock:
+            cached = _recent_reports.get(request.report_id)
+        if (
+            cached is None
+            or cached[1].subject_type != "wallet"
+            or cached[1].address != address
+            or monotonic() - cached[0] > REPORT_TTL_SECONDS
+        ):
+            return AIAnalysisResult(
+                address=address, status="unavailable", reason="report_expired"
+            )
+        snapshot = cached[1].model_dump(
+            mode="json",
+            exclude_none=True,
+            include={"assets", "activity_summary", "behavior", "history_limit"},
+        )
+        return ai.analyse_wallet(snapshot, address=address)
+
+    live = wallet_provider.fetch_wallet_report(address)
+    if live.status not in ("ok", "partial", "no_data"):
+        return AIAnalysisResult(address=address, status="no_data")
+    snapshot = {
+        "assets": live.assets.model_dump(mode="json", exclude_none=True),
+        "activity_summary": (
+            live.activity_summary.model_dump(mode="json", exclude_none=True)
+            if live.activity_summary is not None
+            else {}
+        ),
+        "behavior": (
+            live.behavior.model_dump(mode="json", exclude_none=True)
+            if live.behavior is not None
+            else {}
+        ),
+        "history_limit": live.wallet_data.history_limit.model_dump(
+            mode="json", exclude_none=True
+        ),
+    }
+    return ai.analyse_wallet(snapshot, address=address)
+
+
+@app.get("/api/wallets/{address}/ai-analysis", response_model=AIAnalysisResult)
+def get_saved_wallet_ai_analysis(
+    address: str,
+    ai: AIAnalysisClient = Depends(get_ai_client),
+) -> AIAnalysisResult:
+    validate_solana_address(address)
+    saved = ai.store.get_latest(f"wallet:{address}")
+    if saved is None:
+        return AIAnalysisResult(address=address, status="no_data")
+    return saved.model_copy(update={"address": address})
 
 
 class TokenAnalysisResponse(BaseModel):

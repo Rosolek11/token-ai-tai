@@ -16,7 +16,7 @@ from app.market_data import DexScreenerClient, get_dexscreener_client
 from app.onchain_data import SolscanClient, get_solscan_client
 from app.security_data import SecurityDataClient, get_security_client
 from app.trading_activity import GmgnClient, get_gmgn_client
-from app.wallet_data import SolscanWalletClient, get_wallet_client
+from app.wallet_data import SolanaWalletClient, get_wallet_client
 
 EXAMPLE_SOLANA_ADDRESS = "So11111111111111111111111111111111111111112"
 SECOND_SOLANA_ADDRESS = "JEKNVnkbo3jma5nREBBJCDoXFVeKkD56V3xKrvRmWxFG"
@@ -103,20 +103,43 @@ def test_history_handles_empty_database(
     }
 
 
+def _wallet_rpc_transport(
+    signatures: list[dict[str, object]],
+    *,
+    lamports: int = 0,
+) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "dexscreener.com" in request.url.host:
+            return httpx.Response(200, json=[])
+        body = json.loads(request.content.decode("utf-8"))
+        if isinstance(body, list):
+            return httpx.Response(200, json=[])
+        method = body.get("method")
+        if method == "getSignaturesForAddress":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": signatures})
+        if method == "getBalance":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {"value": lamports}})
+        if method == "getTokenAccountsByOwner":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {"value": []}})
+        return httpx.Response(404, json={})
+
+    return httpx.MockTransport(handler)
+
+
 def test_token_and_wallet_analyses_saved_for_example_solana_address(
     isolated_history_store: tuple[AnalysisHistoryStore, Path],
 ) -> None:
     market_payload = _load_fixture("dexscreener_solana.json")
-    wallet_payload = _load_fixture("solscan_wallet_transactions.json")
 
     http_clients = _override_token_providers(market_payload=market_payload)
     wallet_http = httpx.Client(
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=wallet_payload))
+        transport=_wallet_rpc_transport(
+            [{"signature": "5" * 87, "blockTime": 1731870000, "err": None}],
+            lamports=1_000_000_000,
+        )
     )
     http_clients.append(wallet_http)
-    app.dependency_overrides[get_wallet_client] = lambda: SolscanWalletClient(
-        wallet_http, api_key="test-solscan-key"
-    )
+    app.dependency_overrides[get_wallet_client] = lambda: SolanaWalletClient(wallet_http)
 
     try:
         token_resp = client.post("/analyses/token", json={"address": EXAMPLE_SOLANA_ADDRESS})
@@ -163,13 +186,9 @@ def test_history_records_no_data_status(
     isolated_history_store: tuple[AnalysisHistoryStore, Path],
 ) -> None:
     http_clients = _override_token_providers(market_payload=[])
-    wallet_http = httpx.Client(
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": []}))
-    )
+    wallet_http = httpx.Client(transport=_wallet_rpc_transport([], lamports=0))
     http_clients.append(wallet_http)
-    app.dependency_overrides[get_wallet_client] = lambda: SolscanWalletClient(
-        wallet_http, api_key="test-solscan-key"
-    )
+    app.dependency_overrides[get_wallet_client] = lambda: SolanaWalletClient(wallet_http)
 
     try:
         token_resp = client.post("/analyses/token", json={"address": EXAMPLE_SOLANA_ADDRESS})
@@ -258,18 +277,6 @@ def test_history_never_persists_api_keys_or_private_wallet_data(
     secret_rugcheck_key = "SUPER_SECRET_RUGCHECK_KEY_654321"
     private_wallet_marker = "PRIVATE_SEED_PHRASE_DO_NOT_STORE"
 
-    wallet_payload = {
-        "success": True,
-        "data": [
-            {
-                "tx_hash": "5fakeSignature1111111111111111111111111111111111111",
-                "block_time": 1730000000,
-                "status": "Success",
-                "parsed_instructions": [{"type": private_wallet_marker}],
-            }
-        ],
-    }
-
     http_clients = _override_token_providers(
         market_payload=_load_fixture("dexscreener_solana.json"),
         solscan_api_key=secret_solscan_key,
@@ -277,11 +284,21 @@ def test_history_never_persists_api_keys_or_private_wallet_data(
         rugcheck_api_key=secret_rugcheck_key,
     )
     wallet_http = httpx.Client(
-        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=wallet_payload))
+        transport=_wallet_rpc_transport(
+            [
+                {
+                    "signature": "5fakeSignature1111111111111111111111111111111111111",
+                    "blockTime": 1730000000,
+                    "err": None,
+                    "memo": private_wallet_marker,
+                }
+            ],
+            lamports=500_000_000,
+        )
     )
     http_clients.append(wallet_http)
-    app.dependency_overrides[get_wallet_client] = lambda: SolscanWalletClient(
-        wallet_http, api_key=secret_solscan_key
+    app.dependency_overrides[get_wallet_client] = lambda: SolanaWalletClient(
+        wallet_http, rpc_url=f"https://rpc.example.test/?api-key={secret_solscan_key}"
     )
 
     try:
@@ -321,16 +338,13 @@ def test_history_persists_across_store_restart(tmp_path: Path) -> None:
         market_payload=_load_fixture("dexscreener_solana.json")
     )
     wallet_http = httpx.Client(
-        transport=httpx.MockTransport(
-            lambda req: httpx.Response(
-                200, json=_load_fixture("solscan_wallet_transactions.json")
-            )
+        transport=_wallet_rpc_transport(
+            [{"signature": "5" * 87, "blockTime": 1731870000, "err": None}],
+            lamports=1_000_000_000,
         )
     )
     http_clients.append(wallet_http)
-    app.dependency_overrides[get_wallet_client] = lambda: SolscanWalletClient(
-        wallet_http, api_key="test-solscan-key"
-    )
+    app.dependency_overrides[get_wallet_client] = lambda: SolanaWalletClient(wallet_http)
 
     store_before_restart = AnalysisHistoryStore(database_url)
     app.dependency_overrides[get_history_store] = lambda: store_before_restart

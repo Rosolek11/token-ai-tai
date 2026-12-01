@@ -21,6 +21,9 @@ test('dynamic reports retain values and source identifiers', () => {
   assert.equal(translate('Solscan returned no transactions in the latest window (up to 20).'), 'Solscan nie zwrócił transakcji w ostatniej próbce (limit: 20).');
   assert.equal(translate('Solscan returned 3 transactions in the latest window (up to 20). Successful: 2, failed: 1, unknown status: 0.'), 'Transakcje w ostatniej próbce Solscan: 3 (limit: 20). Udane: 2, nieudane: 1, status nieznany: 0.');
   assert.equal(translate('GMGN / NOT CONFIGURED · Sniper count: No data'), 'GMGN / BRAK KONFIGURACJI · Liczba sniperów: Brak danych');
+  assert.equal(translate('Collectibles / NFTs: 3'), 'Kolekcje / NFT: 3');
+  assert.equal(translate('AI score: 82 / 100'), 'Ocena AI: 82 / 100');
+  assert.equal(translate('Swap: 4'), 'Swap: 4');
   assert.equal(translate('SOL'), 'SOL');
   assert.equal(translate('So11111111111111111111111111111111111111112'), 'So11111111111111111111111111111111111111112');
 });
