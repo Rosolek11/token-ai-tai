@@ -76,7 +76,7 @@ def test_solscan_wallet_fetches_recent_transactions_and_history_limit() -> None:
     assert report.history_limit.max_pages == 1
     assert report.history_limit.pages_fetched == 1
     assert report.history_limit.is_truncated is False
-    assert report.history_limit.history_complete is True
+    assert report.history_limit.history_complete is None
     assert "max_transactions=20" in report.limit_description
 
 
@@ -140,7 +140,7 @@ def test_wallet_handles_no_data_and_missing_fields_gracefully(
     assert empty_report.transaction_count == 0
     assert empty_report.history_limit.returned_count == 0
     assert empty_report.history_limit.is_truncated is False
-    assert empty_report.history_limit.history_complete is True
+    assert empty_report.history_limit.history_complete is None
 
     # Transaction with missing timestamp and no instructions does not invent epoch 0 or fake type
     sparse_payload = {
@@ -208,6 +208,37 @@ def test_wallet_handles_missing_key_auth_rate_limit_and_errors(
     assert "secret-solscan-key" not in report.model_dump_json()
 
 
+@pytest.mark.parametrize(
+    ("mode", "upstream_status", "expected_status", "expected_summary"),
+    [
+        ("empty", 200, "no_data", {
+            "max_transactions": 20,
+            "transaction_count": 0,
+            "by_type": {},
+            "by_status": {},
+            "oldest_transaction_at": None,
+            "newest_transaction_at": None,
+        }),
+        ("unavailable", 403, "unauthorized", None),
+    ],
+)
+def test_wallet_analysis_distinguishes_empty_window_from_unavailable_data(
+    mode, upstream_status, expected_status, expected_summary, monkeypatch
+) -> None:
+    transport = httpx.MockTransport(
+        lambda req: httpx.Response(upstream_status, json={"success": mode == "empty", "data": []})
+    )
+    with httpx.Client(transport=transport) as http_client:
+        provider = SolscanWalletClient(http_client, api_key="test-key")
+        monkeypatch.setitem(app.dependency_overrides, get_wallet_client, lambda: provider)
+        with TestClient(app) as client:
+            response = client.post("/analyses/wallet", json={"address": EXAMPLE_ADDRESS})
+
+    assert response.status_code == 201
+    assert response.json()["status"] == expected_status
+    assert response.json()["activity_summary"] == expected_summary
+
+
 def test_wallet_endpoints_and_cache_integration() -> None:
     fixture = load_wallet_fixture()
     clock = [0.0]
@@ -241,6 +272,14 @@ def test_wallet_endpoints_and_cache_integration() -> None:
             assert body["transactions"][0]["timestamp"] == "2024-11-17T19:00:00Z"
             assert body["history_limit"]["max_transactions"] == 20
             assert body["history_limit"]["returned_count"] == 3
+            assert body["activity_summary"] == {
+                "max_transactions": 20,
+                "transaction_count": 3,
+                "by_type": {"swap": 1, "sol_transfer": 1, "transfer_checked": 1},
+                "by_status": {"success": 2, "failed": 1},
+                "oldest_transaction_at": "2024-11-17T17:00:00Z",
+                "newest_transaction_at": "2024-11-17T19:00:00Z",
+            }
             assert body["wallet_data"]["status"] == "ok"
             assert "secret-solscan-key" not in post_res.text
             assert calls == 1

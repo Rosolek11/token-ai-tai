@@ -45,11 +45,13 @@ from app.source_data import (
 )
 from app.wallet_data import (
     SolscanWalletClient,
+    WalletActivitySummary,
     WalletDataStatus,
     WalletHistoryLimit,
     WalletTransaction,
     WalletTransactionsData,
     get_wallet_client,
+    summarize_wallet_activity,
 )
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
@@ -115,6 +117,7 @@ class WalletReportResponse(AnalysisResponse):
     wallet_data: WalletTransactionsData
     transactions: list[WalletTransaction] = Field(default_factory=list)
     history_limit: WalletHistoryLimit
+    activity_summary: WalletActivitySummary | None = None
 
 
 class TokenReportResponse(AnalysisResponse):
@@ -189,6 +192,7 @@ def analyse_wallet(
         wallet_data=wallet_data,
         transactions=wallet_data.transactions,
         history_limit=wallet_data.history_limit,
+        activity_summary=summarize_wallet_activity(wallet_data),
     )
 
 

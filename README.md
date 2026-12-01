@@ -12,7 +12,7 @@ Warstwa analityczna dla traderow Solany. Aplikacja przyjmuje adres portfela lub 
 
 Szczegoly zakresu, zespolu i decyzji technicznych znajduja sie w [karcie projektu](docs/karta-projektu.md). Backlog jest w [Jira Token AI](https://zut-team-p5etyzyo.atlassian.net/jira/software/projects/TAI/boards/2/backlog).
 
-Formularz `/analysis` otwiera `/token/{address}`. Raport pokazuje stan ladowania, rzeczywiste dane rynkowe z DEX Screener, brak par lub czytelny blad z mozliwoscia ponowienia. Odswiezenie zachowuje adres w URL i ponownie pobiera snapshot. Raport korzysta z dzialajacego `POST /analyses/token` z TAI-7; osobny `POST /api/token-analyses` pozostaje szkieletem przyszlej kolejki, a nie zrodlem gotowego raportu. Wallet przyjmuje adres, ale nie ma jeszcze raportu aktywnosci. AI, pozostali dostawcy i historia analiz sa planowane. Wykres na stronie glownej jest ilustracja, nie danymi rynkowymi.
+Formularz `/analysis` otwiera `/token/{address}`. Raport pokazuje stan ladowania, rzeczywiste dane rynkowe z DEX Screener, brak par lub czytelny blad z mozliwoscia ponowienia. Odswiezenie zachowuje adres w URL i ponownie pobiera snapshot. Raport korzysta z dzialajacego `POST /analyses/token` z TAI-7; osobny `POST /api/token-analyses` pozostaje szkieletem przyszlej kolejki, a nie zrodlem gotowego raportu. Tryb Wallet pokazuje aktywność w próbce najnowszych transakcji z Solscan. AI, pozostali dostawcy i historia analiz sa planowane. Wykres na stronie glownej jest ilustracja, nie danymi rynkowymi.
 
 ## Zespol
 
@@ -69,6 +69,11 @@ Niepoprawny adres, brak pola, `null`, zly typ lub brak poprawnego ciala JSON
 zwracaja HTTP `422` z `{"detail":"INVALID_ADDRESS"}` przed rozpoczeciem analizy
 i wywolaniami dostawcow. Walidacja sprawdza format; nie potwierdza istnienia konta
 ani tego, czy adres nalezy do portfela lub tokena.
+
+`POST /analyses/wallet` zwraca `activity_summary` dla próbki do 20 najnowszych
+transakcji z Solscan. Podsumowanie zawiera liczbę transakcji według typu i
+statusu oraz zakres znanych dat w próbce. Pusta odpowiedź Solscan daje
+liczbę 0, a niedostępność źródła daje `activity_summary: null`.
 
 ## Dane rynkowe tokena
 

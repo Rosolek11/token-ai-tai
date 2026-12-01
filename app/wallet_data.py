@@ -1,5 +1,6 @@
 """Read-only wallet recent transactions via Solscan Pro API v2.0."""
 
+from collections import Counter
 from datetime import datetime, timezone
 import re
 from typing import Any, Iterator, Literal
@@ -168,6 +169,31 @@ class WalletTransactionsData(BaseModel):
     limit_description: str
 
 
+class WalletActivitySummary(BaseModel):
+    max_transactions: int
+    transaction_count: int
+    by_type: dict[str, int]
+    by_status: dict[str, int]
+    oldest_transaction_at: datetime | None
+    newest_transaction_at: datetime | None
+
+
+def summarize_wallet_activity(wallet: WalletTransactionsData) -> WalletActivitySummary | None:
+    if wallet.status not in ("ok", "no_data"):
+        return None
+
+    transactions = wallet.transactions
+    dated = [tx.timestamp for tx in transactions if tx.timestamp is not None]
+    return WalletActivitySummary(
+        max_transactions=wallet.history_limit.max_transactions,
+        transaction_count=len(transactions),
+        by_type=dict(Counter(tx.type for tx in transactions)),
+        by_status=dict(Counter(tx.status for tx in transactions)),
+        oldest_transaction_at=min(dated, default=None),
+        newest_transaction_at=max(dated, default=None),
+    )
+
+
 class SolscanWalletClient:
     BASE_URL = "https://pro-api.solscan.io/v2.0"
     DEFAULT_TX_LIMIT = 20
@@ -280,7 +306,7 @@ class SolscanWalletClient:
                 max_pages=self.max_pages,
                 pages_fetched=1,
                 is_truncated=False,
-                history_complete=True,
+                history_complete=None,
                 limit_description=desc,
             )
             return WalletTransactionsData(
@@ -376,7 +402,7 @@ class SolscanWalletClient:
                 max_pages=self.max_pages,
                 pages_fetched=1,
                 is_truncated=False,
-                history_complete=True,
+                history_complete=None,
                 limit_description=desc,
             )
             return WalletTransactionsData(
@@ -393,7 +419,6 @@ class SolscanWalletClient:
             )
 
         is_truncated = len(raw_items) >= self.limit or len(parsed_txs) > self.limit
-        history_complete = not is_truncated
         if is_truncated:
             desc = (
                 f"Returned {returned_count} most recent transaction(s) from Solscan Pro API "
@@ -414,7 +439,7 @@ class SolscanWalletClient:
             max_pages=self.max_pages,
             pages_fetched=1,
             is_truncated=is_truncated,
-            history_complete=history_complete,
+            history_complete=False if is_truncated else None,
             limit_description=desc,
         )
 

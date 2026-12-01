@@ -17,6 +17,8 @@ test('dynamic reports retain values and source identifiers', () => {
   assert.equal(translate('Mint authority · Disabled'), 'Uprawnienie do emisji · Wyłączone');
   assert.equal(translate('01 / Dev holdings'), '01 / Zasoby dewelopera');
   assert.equal(translate('No data / No data'), 'Brak danych / Brak danych');
+  assert.equal(translate('Solscan returned no transactions in the latest window (up to 20).'), 'Solscan nie zwrócił transakcji w ostatniej próbce (limit: 20).');
+  assert.equal(translate('Solscan returned 3 transactions in the latest window (up to 20). Successful: 2, failed: 1, unknown status: 0.'), 'Transakcje w ostatniej próbce Solscan: 3 (limit: 20). Udane: 2, nieudane: 1, status nieznany: 0.');
   assert.equal(translate('GMGN / NOT CONFIGURED · Sniper count: No data'), 'GMGN / BRAK KONFIGURACJI · Liczba sniperów: Brak danych');
   assert.equal(translate('SOL'), 'SOL');
   assert.equal(translate('So11111111111111111111111111111111111111112'), 'So11111111111111111111111111111111111111112');
