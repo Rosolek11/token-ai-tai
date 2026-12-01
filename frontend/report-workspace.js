@@ -539,11 +539,11 @@
     aiCitations.replaceChildren(...citations);
     if (!citations.length) aiCitations.append(create('li',null,'No source-backed facts are available.'));
   }
-  root.ReportWorkspace = {render(result, loading = false) {
+  root.ReportWorkspace = {render(result, loading = false, saved = false) {
     copilotPanel.hidden = true;
     copilotPanel.replaceChildren();
     model = warningModel(result); pending = loading; draw();
-    root.TokenLens?.render(result, loading);
+    root.TokenLens?.render(result, loading, saved);
     const holders = holderModel(result);
     renderHolders(holders);
     renderOverview(result,holders);

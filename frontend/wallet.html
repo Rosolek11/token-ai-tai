@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050b17" />
+    <meta name="description" content="Inspect a public Solana wallet activity report." />
+    <title>Wallet report — Token AI</title>
+    <link rel="icon" href="/assets/logo.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/token.css" />
+    <script src="/assets/translations.js" defer></script>
+    <script src="/assets/i18n.js" defer></script>
+    <script src="/assets/analysis-common.js" defer></script>
+    <script src="/assets/report-history.js" defer></script>
+    <script src="/assets/wallet.js" defer></script>
+  </head>
+  <body class="analysis-page">
+    <div class="ambient-grid" aria-hidden="true"></div>
+    <div class="ambient-glow ambient-glow--right" aria-hidden="true"></div>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Token AI — home">
+        <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
+        <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
+      </a>
+      <a class="header-link" href="/analysis"><span aria-hidden="true">←</span> New analysis</a>
+    </header>
+    <main class="analysis-main section-wrap">
+      <section class="analysis-card" aria-labelledby="analysis-title">
+        <h1 id="analysis-title">Wallet activity<span>.</span></h1>
+        <p class="analysis-intro">Recent public transactions from Solscan and their execution status.</p>
+        <p class="wallet-report__address"><code id="wallet-report-address"></code></p>
+        <section id="wallet-stage" aria-busy="true">
+          <p id="wallet-message" class="analysis-message" role="status" aria-live="polite">Loading wallet activity…</p>
+          <a id="wallet-retry" class="example-address" hidden>Run a new wallet analysis ↗</a>
+          <section id="wallet-report" class="market-report wallet-report" aria-labelledby="wallet-report-title" hidden>
+            <div class="market-report__heading">
+              <h2 id="wallet-report-title">Wallet activity report</h2>
+              <span class="market-report__badge">Solscan</span>
+            </div>
+            <dl class="market-metrics">
+              <div class="market-metric"><dt>Recent transactions</dt><dd id="wallet-count">No data</dd></div>
+              <div class="market-metric"><dt>Successful</dt><dd id="wallet-success">No data</dd></div>
+              <div class="market-metric"><dt>Failed</dt><dd id="wallet-failed">No data</dd></div>
+              <div class="market-metric"><dt>Unknown status</dt><dd id="wallet-unknown">No data</dd></div>
+            </dl>
+            <p id="wallet-history-note" class="wallet-report__note" hidden></p>
+            <ul id="wallet-transactions" class="wallet-report__transactions" aria-label="Recent transactions" hidden></ul>
+          </section>
+        </section>
+        <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
+        <nav class="analysis-links" aria-label="Report navigation">
+          <a class="analysis-back" href="/analysis">← New analysis</a>
+          <a class="analysis-back" href="/history">Report history ↗</a>
+        </nav>
+      </section>
+    </main>
+  </body>
+</html>

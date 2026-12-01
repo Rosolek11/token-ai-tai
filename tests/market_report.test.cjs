@@ -19,7 +19,8 @@ function element() {
   };
 }
 function page(fetchHandler = async () => { throw new Error('Unexpected request'); }, pathname = '/analysis') {
-  const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example',
+  const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example', 'analysis-scope', 'example-label',
+    'wallet-stage', 'wallet-message', 'wallet-retry',
     'wallet-report', 'wallet-report-address', 'wallet-count', 'wallet-success', 'wallet-failed',
     'wallet-unknown', 'wallet-transactions', 'wallet-history-note',
     'market-report', 'loading-state', 'error-state', 'report-content', 'refresh-report', 'refresh-label', 'report-last-updated',
@@ -70,6 +71,7 @@ function page(fetchHandler = async () => { throw new Error('Unexpected request')
   return { context, elements, navigations, listeners,
     common: context.TokenAI,
     form() { vm.runInContext(read('analysis.js'), context); },
+    wallet() { vm.runInContext(read('wallet.js'), context); return context.walletRequest; },
     report() { vm.runInContext(read('token.js'), context); return context.reportRequest; },
     submit() { return elements['analysis-form'].listeners.submit({ preventDefault() {} }); },
     metric: key => elements['market-report'].children[`[data-market-value="${key}"]`].textContent,
@@ -236,15 +238,28 @@ test('example fills the address and clears validation errors', () => {
   assert.equal(current.elements.address.value, address);
   assert.equal(current.elements.address.focused, true);
 });
-function walletForm(report) {
+test('wallet mode explains the scope, has its own example and routes to the wallet report', async () => {
+  const current = page();
+  current.form();
+  current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
+  current.elements['analysis-form'].listeners.change({target:{name:'subject-type'}});
+  assert.match(current.elements['analysis-scope'].textContent, /recent sample/);
+  current.elements['use-example'].listeners.click();
+  const wallet = current.elements.address.value;
+  assert.ok(current.common.isSolanaAddress(wallet));
+  assert.notEqual(wallet, address);
+  await current.submit();
+  assert.deepEqual(current.navigations, ['/wallet/' + wallet]);
+});
+
+function walletPage(report) {
   const calls = [];
   const current = page(async (url, options) => {
     calls.push({url, options});
-    return url === '/api/client-config' ? ok({ apiBaseUrl: 'https://api.example.test/' }) : ok(report);
-  });
-  current.form();
-  current.elements['analysis-form'].elements['subject-type'].value = 'wallet';
-  return { ...current, calls };
+    return url === '/api/client-config' ? ok({apiBaseUrl:'https://api.example.test/'})
+      : ok({subject_type:'wallet', address, ...report});
+  }, '/wallet/' + address);
+  return {...current, calls};
 }
 const signature = '5'.repeat(87);
 const timestamp = '2026-01-02T03:04:05Z';
@@ -254,13 +269,13 @@ const walletReport = {
   history_limit: { is_truncated: true, history_complete: false },
   transactions: [{ signature, timestamp, status: 'success' }, { signature: '6'.repeat(87), status: 'failed' }],
 };
-test('wallet form renders summary, dated Solscan links and a notice for truncated history', async () => {
-  const { calls, elements, submit, common } = walletForm(walletReport);
-  await submit();
+test('wallet report renders summary, dated Solscan links and a notice for truncated history', async () => {
+  const { calls, elements, wallet, common } = walletPage(walletReport);
+  await wallet();
   assert.equal(calls[1].url, 'https://api.example.test/analyses/wallet');
   assert.equal(calls[1].options.method, 'POST');
   assert.deepEqual(JSON.parse(calls[1].options.body), {address});
-  assert.equal(elements['analysis-submit'].disabled, false);
+  assert.equal(elements['wallet-stage'].attributes['aria-busy'], 'false');
   assert.equal(elements['wallet-report'].hidden, false);
   assert.equal(elements['wallet-report-address'].textContent, address);
   assert.deepEqual(['count', 'success', 'failed', 'unknown'].map(key => elements[`wallet-${key}`].textContent), [2, 1, 1, 0]);
@@ -276,50 +291,51 @@ test('wallet form renders summary, dated Solscan links and a notice for truncate
   assert.equal(elements['wallet-history-note'].hidden, false);
   assert.match(elements['wallet-history-note'].textContent, /Incomplete history/);
 });
-test('wallet form reports an empty checked window separately', async () => {
-  const { elements, submit } = walletForm({
+test('wallet report reports an empty checked window separately', async () => {
+  const { elements, wallet } = walletPage({
     status: 'no_data',
     activity_summary: { transaction_count: 0, by_status: {} },
     history_limit: { is_truncated: false, history_complete: null },
     transactions: [],
   });
-  await submit();
+  await wallet();
   assert.equal(elements['wallet-report'].hidden, false);
   assert.equal(elements['wallet-count'].textContent, 0);
   assert.equal(elements['wallet-transactions'].hidden, true);
   assert.equal(elements['wallet-history-note'].hidden, true);
-  assert.match(elements['analysis-message'].textContent, /No transactions found in the checked history/);
+  assert.match(elements['wallet-message'].textContent, /No transactions found in the checked history/);
 });
-test('wallet form does not show zero counts when Solscan is unavailable', async () => {
-  const { elements, submit } = walletForm({ status: 'not_configured', activity_summary: null, transactions: [] });
-  await submit();
+test('wallet report does not show zero counts when Solscan is unavailable', async () => {
+  const { elements, wallet } = walletPage({ status: 'not_configured', activity_summary: null, transactions: [] });
+  await wallet();
   assert.equal(elements['wallet-report'].hidden, true);
-  assert.equal(elements['analysis-message'].dataset.state, 'error');
-  assert.match(elements['analysis-message'].textContent, /activity is unavailable from Solscan/);
-  assert.match(elements['analysis-message'].textContent, /not configured/);
+  assert.equal(elements['wallet-message'].dataset.state, 'error');
+  assert.match(elements['wallet-message'].textContent, /activity is unavailable from Solscan/);
+  assert.match(elements['wallet-message'].textContent, /not configured/);
 });
 for (const [status, reason, message] of [
   ['rate_limited', 'rate_limited', /API rate limit reached. Try again later/],
   ['unavailable', 'timeout', /did not respond in time. Try again/],
 ]) {
-  test(`wallet form explains provider failure and allows resubmission: ${reason}`, async () => {
+  test(`wallet report explains provider failure and allows resubmission: ${reason}`, async () => {
     const report = { status, wallet_data: { reason }, activity_summary: null, transactions: [] };
-    const { elements, submit, calls } = walletForm(report);
-    await submit();
+    const { elements, wallet, calls } = walletPage(report);
+    await wallet();
     assert.equal(elements['wallet-report'].hidden, true);
-    assert.match(elements['analysis-message'].textContent, message);
-    assert.equal(elements['analysis-submit'].disabled, false);
-    await submit();
-    assert.deepEqual(calls.filter(call => call.options?.method === 'POST').map(call => JSON.parse(call.options.body)), [{ address }, { address }]);
+    assert.match(elements['wallet-message'].textContent, message);
+    assert.equal(elements['wallet-stage'].attributes['aria-busy'], 'false');
+    assert.equal(elements['wallet-retry'].hidden, false);
+    assert.equal(elements['wallet-retry'].href, '/wallet/' + address);
+    assert.deepEqual(calls.filter(call => call.options?.method === 'POST').map(call => JSON.parse(call.options.body)), [{ address }]);
   });
 }
-test('wallet form marks unknown coverage and skips links for malformed signatures', async () => {
-  const { elements, submit } = walletForm({
+test('wallet report marks unknown coverage and skips links for malformed signatures', async () => {
+  const { elements, wallet } = walletPage({
     ...walletReport,
     history_limit: { is_truncated: false, history_complete: null },
     transactions: [{ signature: '../account', timestamp, status: 'unknown' }],
   });
-  await submit();
+  await wallet();
   assert.match(elements['wallet-history-note'].textContent, /Full history could not be confirmed/);
   assert.equal(elements['wallet-transactions'].appended[0].appended.length, 2);
 });

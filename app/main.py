@@ -176,6 +176,16 @@ def token_report_page(address: str) -> FileResponse:
     return FileResponse(FRONTEND_DIR / "token.html")
 
 
+@app.get("/wallet/{address}", include_in_schema=False)
+def wallet_report_page(address: str) -> FileResponse:
+    return FileResponse(FRONTEND_DIR / "wallet.html")
+
+
+@app.get("/history", include_in_schema=False)
+def report_history_page() -> FileResponse:
+    return FileResponse(FRONTEND_DIR / "history.html")
+
+
 @app.post("/analyses/wallet", response_model=WalletReportResponse, status_code=201)
 def analyse_wallet(
     payload: AnalysisRequest,

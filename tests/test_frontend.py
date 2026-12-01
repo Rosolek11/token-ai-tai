@@ -41,6 +41,17 @@ def test_invalid_token_route_still_serves_error_capable_interface() -> None:
     assert 'id="error-detail"' in response.text
 
 
+def test_wallet_and_history_pages_have_direct_navigation() -> None:
+    wallet = client.get(f"/wallet/{ADDRESS}")
+    assert wallet.status_code == 200
+    assert 'id="wallet-report"' in wallet.text
+    assert 'href="/history"' in wallet.text
+    history = client.get("/history")
+    assert history.status_code == 200
+    assert 'id="report-history-list"' in history.text
+    assert 'href="/analysis"' in history.text
+
+
 def test_frontend_assets_are_available() -> None:
     for asset in ("styles.css", "token.css", "report-intro.css", "main.js", "analysis-common.js", "analysis.js", "report-intro.js", "token.js", "logo.png"):
         response = client.get(f"/assets/{asset}")

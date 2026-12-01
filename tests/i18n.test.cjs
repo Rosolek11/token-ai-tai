@@ -17,6 +17,7 @@ test('dynamic reports retain values and source identifiers', () => {
   assert.equal(translate('Mint authority · Disabled'), 'Uprawnienie do emisji · Wyłączone');
   assert.equal(translate('01 / Dev holdings'), '01 / Zasoby dewelopera');
   assert.equal(translate('No data / No data'), 'Brak danych / Brak danych');
+  assert.equal(translate('Page 1 of 3'), 'Strona 1 z 3');
   assert.equal(translate('Solscan returned no transactions in the latest window (up to 20).'), 'Solscan nie zwrócił transakcji w ostatniej próbce (limit: 20).');
   assert.equal(translate('Solscan returned 3 transactions in the latest window (up to 20). Successful: 2, failed: 1, unknown status: 0.'), 'Transakcje w ostatniej próbce Solscan: 3 (limit: 20). Udane: 2, nieudane: 1, status nieznany: 0.');
   assert.equal(translate('GMGN / NOT CONFIGURED · Sniper count: No data'), 'GMGN / BRAK KONFIGURACJI · Liczba sniperów: Brak danych');
@@ -31,7 +32,7 @@ test('translation never interprets provider HTML', () => {
 });
 
 test('every page loads dictionaries and controller before its view scripts', () => {
-  for (const file of ['index.html', 'analysis.html', 'token.html']) {
+  for (const file of ['index.html', 'analysis.html', 'token.html', 'wallet.html', 'history.html']) {
     const html = fs.readFileSync('frontend/'+file, 'utf8');
     assert(html.indexOf('/assets/translations.js') < html.indexOf('/assets/i18n.js'));
     assert(html.includes('class="site-header"'));

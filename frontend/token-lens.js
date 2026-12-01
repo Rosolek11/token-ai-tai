@@ -119,16 +119,16 @@
     finally {if(revision === generation)nativeButton.disabled=false;}
   }
   nativeButton.addEventListener('click',()=>calculateNative());
-  root.TokenLens={render(result,loading=false) {
+  root.TokenLens={render(result,loading=false,saved=false) {
     const revision=++generation;
-    nativeButton.disabled=loading;nativeValues.replaceChildren();nativeStatus.textContent='Independent Solana calculations. No provider metrics copied.';
+    nativeButton.disabled=loading || saved;nativeValues.replaceChildren();nativeStatus.textContent='Independent Solana calculations. No provider metrics copied.';
     const data=metrics(result);const top=data[0];
     ringValue.textContent=display(top);ring.style.setProperty('--concentration',(top.value ?? 0)+'%');ring.dataset.known=String(top.value !== null);
     annotation.textContent=top.value === null ? 'Concentration unavailable. No distribution is inferred.' : top.source+' / '+top.detail;
     rail.replaceChildren(...data.slice(1,6).filter(metric => metric.value !== null).map(row));
     remaining.replaceChildren(...data.map(row));
     listing.textContent=loading ? 'DEX PROFILE / Checking source…' : 'DEX PROFILE / No result yet';
-    if (!result || loading) return;
+    if (!result || loading || saved) return;
     if (top.value === null) calculateNative(revision);
     root.TokenAI.apiBase().then(base=>root.TokenAI.requestJson(base+'/api/tokens/'+encodeURIComponent(address)+'/listing')).then(data=>{
       if (revision !== generation) return;

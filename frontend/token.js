@@ -135,6 +135,48 @@ function renderLastUpdated(stale = false) {
   }
 }
 
+function renderReport(result, saved = false) {
+  const market = result.market_data;
+  lastSuccessfulReport = result;
+  lastSuccessfulAt = reportTimestamp(result);
+  TokenAI.updateMarketReport(result, reportAddress);
+  window.ReportWorkspace?.render(result, false, saved);
+  const unavailable = market.status === 'unavailable';
+  const empty = !unavailable && (market.status === 'no_data' || market.pairs.length === 0);
+  marketUnavailable.hidden = !unavailable;
+  document.getElementById('empty-market').hidden = !empty;
+  document.getElementById('partial-market').hidden = unavailable || empty || ['price_usd', 'liquidity_usd', 'volume_24h_usd', 'price_change_24h_percent'].every(key => TokenAI.parseMarketNumber(market[key]) !== null);
+  const primary = market.pairs.find(pair => pair.pair_address === market.primary_pair_address);
+  const token = primary?.base_token;
+  document.getElementById('report-token-name').textContent = token?.symbol ? `${token.symbol} / Market snapshot` : 'Token market data';
+  document.getElementById('pair-summary').textContent = unavailable ? TokenAI.sourceIssue(market).message : empty ? 'No market pair is available for this address.' : primary ? `${market.pairs.length} pair${market.pairs.length === 1 ? '' : 's'} found · selected ${primary.dex_id || 'DEX'} pair by highest known liquidity.` : 'No base-token pair available. Source pairs are quote-token pairs, so summary metrics are unavailable.';
+  if (unavailable) setReportState('partial', 'Market data is unavailable. You can still inspect the other report sections.');
+  else if (empty) setReportState('no_data', 'The source returned no trading pairs for this address.');
+  else setReportState('ready', 'Report ready. Coverage varies by section.');
+  if (saved) {
+    document.getElementById('report-status').textContent = 'Showing saved report.';
+    window.ReportWorkspace?.renderAI(result, {message:'Run a new token analysis to generate an AI report.'});
+  }
+  renderLastUpdated();
+  const secStateEl = document.getElementById('security-source-state');
+  const secLedEl = document.getElementById('security-source-led');
+  const secStatus = result?.security_data?.overall_status;
+  if (secStateEl) secStateEl.textContent = secStatus === 'ok' ? 'All security sources ready' : secStatus === 'partial' ? 'Partial security telemetry' : 'Unavailable / limited sources';
+  if (secLedEl) secLedEl.className = ['ok', 'partial'].includes(secStatus) ? 'is-ready' : '';
+}
+
+async function openReport() {
+  const id = new URLSearchParams(window.location.search).get('report');
+  if (id === null || !TokenAI.isSolanaAddress(reportAddress)) return loadReport();
+  const report = window.ReportHistory?.find(id, 'token', reportAddress);
+  if (report) renderReport(report, true);
+  else {
+    document.getElementById('error-title').textContent = 'Saved report unavailable';
+    document.getElementById('error-detail').textContent = 'This saved report is unavailable in this browser.';
+    setReportState('error', 'Run a new analysis to retrieve current data.');
+  }
+}
+
 async function loadReport() {
   if (inFlight) return;
   if (!TokenAI.isSolanaAddress(reportAddress)) {
@@ -158,10 +200,11 @@ async function loadReport() {
     if (result?.address !== reportAddress || result?.subject_type !== 'token' || !market || !['ok', 'no_data', 'unavailable'].includes(market.status) || !Array.isArray(market.pairs)) {
       throw new Error('The source returned an incomplete report. Please try again.');
     }
-    lastSuccessfulReport = result;
-    lastSuccessfulAt = reportTimestamp(result);
-    TokenAI.updateMarketReport(result, reportAddress);
-    window.ReportWorkspace?.render(result);
+    window.ReportHistory?.save(result);
+    renderReport(result);
+    if (new URLSearchParams(window.location.search).has('report')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
     if (result.copilot_enabled) {
       window.ReportWorkspace?.renderAI(result, {status:'copilot_idle'});
       void setUpCopilot(result, currentAiRequest);
@@ -170,24 +213,6 @@ async function loadReport() {
       requestAnalysis(base, result).then(aiResult => { if (currentAiRequest === aiRequestId) window.ReportWorkspace?.renderAI(result, aiResult); })
         .catch(() => { if (currentAiRequest === aiRequestId) window.ReportWorkspace?.renderAI(result, {status:'unavailable'}); });
     }
-    const unavailable = market.status === 'unavailable';
-    const empty = !unavailable && (market.status === 'no_data' || market.pairs.length === 0);
-    marketUnavailable.hidden = !unavailable;
-    document.getElementById('empty-market').hidden = !empty;
-    document.getElementById('partial-market').hidden = unavailable || empty || ['price_usd', 'liquidity_usd', 'volume_24h_usd', 'price_change_24h_percent'].every(key => TokenAI.parseMarketNumber(market[key]) !== null);
-    const primary = market.pairs.find(pair => pair.pair_address === market.primary_pair_address);
-    const token = primary?.base_token;
-    document.getElementById('report-token-name').textContent = token?.symbol ? `${token.symbol} / Market snapshot` : 'Token market data';
-    document.getElementById('pair-summary').textContent = unavailable ? TokenAI.sourceIssue(market).message : empty ? 'No market pair is available for this address.' : primary ? `${market.pairs.length} pair${market.pairs.length === 1 ? '' : 's'} found · selected ${primary.dex_id || 'DEX'} pair by highest known liquidity.` : 'No base-token pair available. Source pairs are quote-token pairs, so summary metrics are unavailable.';
-    if (unavailable) setReportState('partial', 'Market data is unavailable. You can still inspect the other report sections.');
-    else if (empty) setReportState('no_data', 'The source returned no trading pairs for this address.');
-    else setReportState('ready', 'Report ready. Coverage varies by section.');
-    renderLastUpdated();
-    const secStateEl = document.getElementById('security-source-state');
-    const secLedEl = document.getElementById('security-source-led');
-    const secStatus = result?.security_data?.overall_status;
-    if (secStateEl) secStateEl.textContent = secStatus === 'ok' ? 'All security sources ready' : secStatus === 'partial' ? 'Partial security telemetry' : 'Unavailable / limited sources';
-    if (secLedEl) secLedEl.className = ['ok', 'partial'].includes(secStatus) ? 'is-ready' : '';
   } catch (error) {
     const invalidAddress = error.code === 'INVALID_ADDRESS';
     const message = error.message || 'The analysis service is unavailable. Please try again.';
@@ -216,4 +241,4 @@ copyButton.addEventListener('click', async () => {
     document.getElementById('report-address').focus();
   }
 });
-var reportRequest = loadReport();
+var reportRequest = openReport();

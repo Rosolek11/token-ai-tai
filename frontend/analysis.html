@@ -38,30 +38,19 @@
             <label class="analysis-choice"><input type="radio" name="subject-type" value="token" checked /><span class="analysis-choice__icon" aria-hidden="true">◈</span><span><strong>Token</strong><small>Contract address</small></span></label>
             <label class="analysis-choice"><input type="radio" name="subject-type" value="wallet" /><span class="analysis-choice__icon" aria-hidden="true">⌘</span><span><strong>Wallet</strong><small>Public address</small></span></label>
           </fieldset>
+          <p id="analysis-scope" class="analysis-scope">Review market conditions, liquidity and token risk.</p>
           <label class="analysis-label" for="address">SOLANA ADDRESS</label>
           <input id="address" name="address" class="analysis-input" type="text" required minlength="32" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a token or wallet address" aria-describedby="address-hint analysis-message" />
           <p id="address-hint" class="analysis-hint">Use a valid Solana Base58 address (32–44 characters).</p>
-          <button id="use-example" class="example-address" type="button">Try an example <span>Wrapped SOL ↗</span></button>
+          <button id="use-example" class="example-address" type="button">Try an example <span id="example-label">Wrapped SOL ↗</span></button>
           <button id="analysis-submit" class="button button--primary analysis-submit" type="submit"><span>Analyze address</span><span class="button-arrow" aria-hidden="true">↗</span></button>
           <p id="analysis-message" class="analysis-message" role="status" aria-live="polite"></p>
         </form>
-        <section id="wallet-report" class="market-report wallet-report" aria-labelledby="wallet-report-title" hidden>
-          <div class="market-report__heading">
-            <h2 id="wallet-report-title">Wallet activity report</h2>
-            <span class="market-report__badge">Solscan</span>
-          </div>
-          <p class="wallet-report__address"><code id="wallet-report-address"></code></p>
-          <dl class="market-metrics">
-            <div class="market-metric"><dt>Recent transactions</dt><dd id="wallet-count">No data</dd></div>
-            <div class="market-metric"><dt>Successful</dt><dd id="wallet-success">No data</dd></div>
-            <div class="market-metric"><dt>Failed</dt><dd id="wallet-failed">No data</dd></div>
-            <div class="market-metric"><dt>Unknown status</dt><dd id="wallet-unknown">No data</dd></div>
-          </dl>
-          <p id="wallet-history-note" class="wallet-report__note" hidden></p>
-          <ul id="wallet-transactions" class="wallet-report__transactions" aria-label="Recent transactions" hidden></ul>
-        </section>
         <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
-        <a class="analysis-back" href="/">← Back to Token AI</a>
+        <nav class="analysis-links" aria-label="Report navigation">
+          <a class="analysis-back" href="/">← Back to Token AI</a>
+          <a class="analysis-back" href="/history">Report history ↗</a>
+        </nav>
       </section>
     </main>
   </body>

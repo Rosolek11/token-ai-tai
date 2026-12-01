@@ -1,6 +1,30 @@
 /* English source text → Polish UI copy. Provider names and addresses stay unchanged. */
 (function (root) {
   const entries = `
+Review market conditions, liquidity and token risk.|Sprawdź sytuację na rynku, płynność i ryzyko tokena.
+Inspect recent public transactions and their status. The report covers a recent sample.|Sprawdź ostatnie publiczne transakcje i ich status. Raport obejmuje próbkę najnowszej aktywności.
+Paste a public wallet address|Wklej publiczny adres portfela
+Analyze wallet|Analizuj portfel
+Solana example ↗|Przykład Solana ↗
+Report history|Historia raportów
+Report history ↗|Historia raportów ↗
+Report history.|Historia raportów.
+Previous reports|Poprzednie raporty
+Report history pages|Strony historii raportów
+Open a previous token or wallet report saved in this browser.|Otwórz wcześniejszy raport tokena lub portfela zapisany w tej przeglądarce.
+No reports yet|Brak raportów
+Start a token or wallet analysis to see it here.|Uruchom analizę tokena lub portfela, aby zobaczyć ją tutaj.
+Previous page|Poprzednia strona
+Next page|Następna strona
+Wallet activity.|Aktywność portfela.
+Recent public transactions from Solscan and their execution status.|Ostatnie publiczne transakcje z Solscan i ich status wykonania.
+Loading wallet activity…|Pobieranie aktywności portfela…
+Run a new wallet analysis ↗|Uruchom nową analizę portfela ↗
+Showing saved report.|Wyświetlasz zapisany raport.
+Saved report unavailable|Zapisany raport niedostępny
+This saved report is unavailable in this browser.|Ten zapisany raport jest niedostępny w tej przeglądarce.
+Run a new analysis to retrieve current data.|Uruchom nową analizę, aby pobrać aktualne dane.
+Run a new token analysis to generate an AI report.|Uruchom nową analizę tokena, aby wygenerować raport AI.
 Skip to content|Przejdź do treści
 Token AI — home|Token AI — strona główna
 Main navigation|Nawigacja główna

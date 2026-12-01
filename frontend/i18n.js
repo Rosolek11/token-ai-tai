@@ -3,6 +3,7 @@
   const dictionary = root.TokenTranslations || (typeof require === 'function' ? require('./translations.js') : {});
   const normalize = text => text.trim().replace(/\s+/g, ' ');
   const patterns = [
+    [/^Page (\d+) of (\d+)$/, (_, page, total) => `Strona ${page} z ${total}`],
     [/^Solscan returned no transactions in the latest window \(up to (\d+)\)\.$/, (_, limit) => `Solscan nie zwrócił transakcji w ostatniej próbce (limit: ${limit}).`],
     [/^Solscan returned (\d+) transactions in the latest window \(up to (\d+)\)\. Successful: (\d+), failed: (\d+), unknown status: (\d+)\.$/, (_, count, limit, success, failed, unknown) => `Transakcje w ostatniej próbce Solscan: ${count} (limit: ${limit}). Udane: ${success}, nieudane: ${failed}, status nieznany: ${unknown}.`],
     [/^(.+) Available facts are shown below\.$/, (_, failure) => `${part(failure)} Dostępne fakty są poniżej.`],

@@ -30,6 +30,10 @@ function tokenReport({ price = 106.65, onchain = { status: 'ok', updated_at: upd
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.route(url => url.origin !== baseURL, route => route.abort());
+  await page.route(`**/api/tokens/${address}/listing`, route =>
+    route.fulfill({ json: { status:'ok', dex_paid:false, updated_at:updatedAt } }));
+  await page.route(`**/api/tokens/${address}/local-research`, route =>
+    route.fulfill({ json: { status:'unavailable', methodology:'Fixture for unavailable RPC data.' } }));
   await page.route(`**/api/tokens/${address}/ai-analysis`, route =>
     route.fulfill({ json: { status: 'not_configured' } }));
 });
@@ -100,4 +104,50 @@ test('keeps market metrics visible when Solscan is unavailable', async ({ page }
   await expect(sources.getByText(/This data source is unavailable/)).toBeVisible();
   await expect(sources.getByText('DEX Screener / ok')).toBeVisible();
   await expectMarket(page, '$106.65');
+});
+
+test('shows observed risk, validated AI scores and missing metrics from fixtures', async ({ page }) => {
+  const report = tokenReport();
+  report.security_data.risk_summary = {risk_level:'high', verdict_summary:'Mint authority remains active.'};
+  report.security_data.flags = [{source:'rugcheck', severity:'high', title:'Mint authority active', value:true}];
+  await page.route(analysisRoute, route => route.fulfill({json:report}));
+  await page.route(`**/api/tokens/${address}/ai-analysis`, route => route.fulfill({json:{
+    status:'completed', score:39, summary:'The mint authority is still active.', metrics:[
+      {key:'contract_controls', score:13, rationale:'An active authority can mint more tokens.', fact_ids:['security_data.authorities.mint_authority']},
+      {key:'holder_distribution', score:null, rationale:'Holder concentration was unavailable.', fact_ids:[]},
+    ],
+  }}));
+
+  await submitAddress(page);
+  await page.locator('#tab-warnings').click();
+  await expect(page.locator('.warning-dial strong')).toHaveText('HIGH');
+  await expect(page.locator('#screen-warnings').getByText('Mint authority active', {exact:false})).toBeVisible();
+  await page.locator('#tab-ai').click();
+  await expect(page.locator('#ai-rating')).toHaveText('AI score · 39/100');
+  await expect(page.locator('#ai-summary-text')).toHaveText('The mint authority is still active.');
+  await page.getByText('Scores by dimension', {exact:true}).click();
+  await expect(page.getByRole('heading', {name:'Contract controls'})).toBeVisible();
+  await expect(page.locator('.ai-metric').filter({hasText:'Holder distribution'})).toContainText('Not scored');
+});
+
+test('allows retry after an upstream report error and hides a rejected AI score', async ({page}) => {
+  let requests = 0;
+  await page.route(analysisRoute, route => {
+    requests += 1;
+    return requests === 1 ? route.fulfill({status:504, json:{detail:'MARKET_DATA_TIMEOUT'}})
+      : route.fulfill({json:tokenReport()});
+  });
+  await page.route(`**/api/tokens/${address}/ai-analysis`, route => route.fulfill({json:{
+    status:'unavailable', rejected:true, reason:'invalid_fact_id', score:90, summary:'Unsupported assessment.',
+  }}));
+
+  await submitAddress(page);
+  await expect(page.locator('#error-detail')).toContainText('took too long to respond');
+  await expect(page.locator('#report-content')).toBeHidden();
+  await page.locator('#retry-analysis').click();
+  await expectMarket(page, '$106.65');
+  await page.locator('#tab-ai').click();
+  await expect(page.locator('#ai-summary-text')).toContainText('The AI cited data outside this report');
+  await expect(page.locator('#ai-rating')).toBeHidden();
+  expect(requests).toBe(2);
 });
