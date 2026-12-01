@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: token-ai-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/ready
+    preDeployCommand: python -m app.migrations
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: GITHUB_LOCAL_SETUP
+        value: "0"
+      - key: AI_PROVIDER
+        value: api
+      - key: SOLANA_RPC_URL
+        value: https://api.mainnet-beta.solana.com
+      # Managed in Render Dashboard / Environment Groups (never committed to repo):
+      - key: DATABASE_URL
+        sync: false
+      - key: TAI_PUBLIC_ORIGIN
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        sync: false
+      - key: RUGCHECK_API_KEY
+        sync: false
+      - key: SOLSCAN_API_KEY
+        sync: false
+      - key: GMGN_API_KEY
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_ID
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_SECRET
+        sync: false

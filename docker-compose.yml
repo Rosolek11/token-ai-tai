@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      APP_ENV: "${APP_ENV:-production}"
+      DATABASE_URL: "${DATABASE_URL:-sqlite:////data/token_ai.db}"
+      SOLANA_RPC_URL: "${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}"
+      PUBLIC_API_BASE_URL: "${PUBLIC_API_BASE_URL:-}"
+      TAI_PUBLIC_ORIGIN: "${TAI_PUBLIC_ORIGIN:-https://localhost}"
+      AI_PROVIDER: "${AI_PROVIDER:-api}"
+      GITHUB_LOCAL_SETUP: "0"
+      # Secrets are supplied by the host / environment manager, never hardcoded here.
+      RUGCHECK_API_KEY: "${RUGCHECK_API_KEY:-}"
+      SOLSCAN_API_KEY: "${SOLSCAN_API_KEY:-}"
+      GMGN_API_KEY: "${GMGN_API_KEY:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      GITHUB_OAUTH_CLIENT_ID: "${GITHUB_OAUTH_CLIENT_ID:-}"
+      GITHUB_OAUTH_CLIENT_SECRET: "${GITHUB_OAUTH_CLIENT_SECRET:-}"
+    volumes:
+      - tai_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  tai_data:

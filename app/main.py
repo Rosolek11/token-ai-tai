@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.trading_activity import GmgnActivity, GmgnClient, get_gmgn_client
 from app.config import Settings
+from app.migrations import check_database_readiness
 from app import github_auth
 from app.ai_analysis import AIAnalysisClient, AIAnalysisResult, get_ai_client
 from app.analysis_history import (
@@ -159,6 +160,31 @@ async def handle_request_validation_error(
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def health_ready(request: Request) -> JSONResponse:
+    """Readiness probe verifying database connectivity and migration state."""
+    settings: Settings = request.app.state.settings
+    try:
+        db_state = check_database_readiness(settings.database_url)
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unavailable",
+                "database": "unavailable",
+                "environment": settings.app_env,
+            },
+        )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "ok",
+            "environment": settings.app_env,
+            **db_state,
+        },
+    )
 
 
 @app.get("/api/client-config")
