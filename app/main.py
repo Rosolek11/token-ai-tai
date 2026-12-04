@@ -1,6 +1,7 @@
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -195,8 +196,12 @@ def client_config() -> dict[str, str]:
 
 
 @app.get("/", include_in_schema=False)
-def home() -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "index.html")
+def home() -> HTMLResponse:
+    page = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
+    for name in ("styles.css", "translations.js", "i18n.js", "main.js"):
+        version = sha256((FRONTEND_DIR / name).read_bytes()).hexdigest()[:16]
+        page = page.replace(f'"/assets/{name}"', f'"/assets/{name}?v={version}"')
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/analysis", include_in_schema=False)

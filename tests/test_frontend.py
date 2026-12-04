@@ -1,3 +1,6 @@
+from hashlib import sha256
+import re
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -11,6 +14,17 @@ def test_home_serves_web_application() -> None:
     assert response.status_code == 200
     assert "Token AI" in response.text
     assert 'href="/analysis"' in response.text
+
+
+def test_home_revalidates_and_uses_content_versioned_assets() -> None:
+    response = client.get("/")
+    assert response.headers["cache-control"] == "no-cache"
+    for name in ("styles.css", "translations.js", "i18n.js", "main.js"):
+        versioned = re.search(rf'"(/assets/{re.escape(name)}\?v=([a-f0-9]{{16}}))"', response.text)
+        assert versioned is not None
+        asset = client.get(versioned[1])
+        assert asset.status_code == 200
+        assert sha256(asset.content).hexdigest().startswith(versioned[2])
 
 
 def test_analysis_page_serves_address_form() -> None:
