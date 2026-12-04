@@ -50,6 +50,7 @@ for (const provider of ['Phantom', 'Trust Wallet']) {
     await expect(page.locator('#wallet-plans tr').last()).toContainText('$300');
     const popup = page.getByRole('dialog', {name:'Wallet sign-in required'});
     await expect(popup).toBeVisible();
+    await expect(popup.getByText('No XYZ tokens required.')).toBeVisible();
     await expect(popup.getByRole('button')).toHaveCount(1);
     await expect(popup.getByRole('button', {name:provider, exact:true})).toHaveCount(0);
     await popup.getByRole('button', {name:'Connect via wallet'}).click();

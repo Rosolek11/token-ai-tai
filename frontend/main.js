@@ -103,6 +103,37 @@ checkApi();
 
 document.getElementById('year').textContent = String(new Date().getFullYear());
 
+const motionToggle = document.getElementById('home-motion-toggle');
+const motionKey = 'tai-home-motion';
+function setHomeMotion(mode) {
+  const paused = mode === 'calm';
+  document.body.dataset.homeMotion = mode;
+  motionToggle.setAttribute('aria-pressed', String(paused));
+  motionToggle.textContent = paused ? 'Resume animations' : 'Pause animations';
+  if (paused) {
+    const visual = document.querySelector('.hero-visual');
+    visual.style.removeProperty('--tilt-x');
+    visual.style.removeProperty('--tilt-y');
+  }
+}
+function loadHomeMotion() {
+  let mode = 'full';
+  try { if (window.localStorage.getItem(motionKey) === 'calm') mode = 'calm'; } catch { /* Storage is optional. */ }
+  setHomeMotion(mode);
+}
+loadHomeMotion();
+motionToggle.hidden = false;
+motionToggle.addEventListener('click', () => {
+  const mode = document.body.dataset.homeMotion === 'full' ? 'calm' : 'full';
+  setHomeMotion(mode);
+  try { window.localStorage.setItem(motionKey, mode); } catch { /* Keep the current preference without storage. */ }
+});
+window.addEventListener('pageshow', event => { if (event.persisted) loadHomeMotion(); });
+
+const heroItems = document.querySelectorAll('.hero .reveal');
+window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+  heroItems.forEach(element => element.classList.add('is-visible'));
+}));
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
@@ -112,14 +143,15 @@ if ('IntersectionObserver' in window) {
       }
     });
   }, { threshold: 0.08, rootMargin: '0px 0px 45px 0px' });
-  document.querySelectorAll('.reveal').forEach((element) => observer.observe(element));
+  document.querySelectorAll('.reveal:not(.hero .reveal)').forEach((element) => observer.observe(element));
 } else {
   document.querySelectorAll('.reveal').forEach((element) => element.classList.add('is-visible'));
 }
 
 const orbit = document.getElementById('orbit-field');
-if (orbit && window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+if (orbit && window.matchMedia('(pointer: fine)').matches) {
   orbit.addEventListener('pointermove', (event) => {
+    if (document.body.dataset.homeMotion === 'calm') return;
     const bounds = orbit.getBoundingClientRect();
     orbit.style.setProperty('--tilt-x', `${((event.clientX - bounds.left) / bounds.width - .5) * 13}px`);
     orbit.style.setProperty('--tilt-y', `${((event.clientY - bounds.top) / bounds.height - .5) * 13}px`);

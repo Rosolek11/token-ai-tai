@@ -7,6 +7,10 @@ Sign in with a Solana wallet|Zaloguj się portfelem Solana
 Connect an extension and sign a one-time message to open the analysis tool. The signature does not authorize a transaction.|Połącz rozszerzenie i podpisz jednorazową wiadomość, aby otworzyć narzędzie. Podpis nie zatwierdza transakcji.
 Sign in with a Solana wallet, then enter a public token or wallet address to analyse.|Zaloguj się portfelem Solana, a następnie wpisz publiczny adres tokena lub portfela do analizy.
 Solana wallets|Portfele Solana
+Pause animations|Wstrzymaj animacje
+Resume animations|Wznów animacje
+Anyone can run analyses after signing in. You do not need to hold XYZ, and the planned weekly limits are inactive.|Po zalogowaniu każdy może uruchomić analizę. Posiadanie XYZ nie jest wymagane, a planowane limity tygodniowe są nieaktywne.
+No XYZ tokens required.|Nie musisz posiadać tokenów XYZ.
 Wallet sign-in required|Wymagane logowanie portfelem
 Opening your report. A three-second introduction.|Otwieranie raportu. Trzysekundowe wprowadzenie.
 Sign a message with your Solana wallet to start an analysis.|Podpisz wiadomość portfelem Solana, aby rozpocząć analizę.
