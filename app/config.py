@@ -31,6 +31,7 @@ class Settings:
     github_local_setup: bool = False
     github_app: bool = False
     app_env: str = "development"
+    wallet_auth_required: bool = True
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -95,4 +96,5 @@ class Settings:
             github_local_setup=local_setup,
             github_app=github_app,
             app_env=app_env,
+            wallet_auth_required=app_env != "development" or environ.get("TAI_WALLET_AUTH", "1") != "0",
         )

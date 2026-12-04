@@ -44,5 +44,5 @@ function renderHistory() {
 
 previous.addEventListener('click', () => { page -= 1; renderHistory(); if (previous.disabled) next.focus(); });
 next.addEventListener('click', () => { page += 1; renderHistory(); if (next.disabled) previous.focus(); });
-window.addEventListener('pageshow', renderHistory);
-renderHistory();
+window.addEventListener('pageshow', () => { void ReportHistory.ready.then(renderHistory); });
+void ReportHistory.ready.then(renderHistory);

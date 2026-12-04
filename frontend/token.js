@@ -166,6 +166,7 @@ function renderReport(result, saved = false) {
 }
 
 async function openReport() {
+  if (window.ReportHistory?.ready) await window.ReportHistory.ready;
   const id = new URLSearchParams(window.location.search).get('report');
   if (id === null || !TokenAI.isSolanaAddress(reportAddress)) return loadReport();
   const report = window.ReportHistory?.find(id, 'token', reportAddress);

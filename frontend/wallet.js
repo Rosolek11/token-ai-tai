@@ -663,4 +663,4 @@ if (walletCopy) {
   });
 }
 
-var walletRequest = loadWalletReport();
+var walletRequest = window.ReportHistory?.ready?.then(loadWalletReport) || loadWalletReport();

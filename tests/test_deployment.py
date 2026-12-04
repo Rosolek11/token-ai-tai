@@ -93,7 +93,7 @@ def test_health_ready_endpoint_and_smoke_test(
     original_settings = app.state.settings
     app.state.settings = Settings.from_env()
     try:
-        client = TestClient(app)
+        client = TestClient(app, base_url="https://api.token-ai.example")
         ready = client.get("/health/ready")
         assert ready.status_code == 200
         body = ready.json()

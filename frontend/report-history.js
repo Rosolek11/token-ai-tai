@@ -1,6 +1,10 @@
 /* Local snapshots for the report history. Provider and Copilot credentials stay on the server. */
 window.ReportHistory = (() => {
-  const key = 'token-ai-report-history-v1';
+  const legacyKey = 'token-ai-report-history-v1';
+  let key = null;
+  const ready = TokenAI.requestJson('/api/auth/wallet/session').then(session => {
+    key = session.required ? (session.address ? legacyKey + ':' + session.address : null) : legacyKey;
+  }).catch(() => { /* Keep history closed when session status is unknown. */ });
   const maxEntries = 50;
   const maxCharacters = 1500000;
   const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -17,6 +21,7 @@ window.ReportHistory = (() => {
   }
 
   function entries() {
+    if (!key) return [];
     try {
       const saved = JSON.parse(window.localStorage.getItem(key) || '[]');
       if (!Array.isArray(saved)) return [];
@@ -27,6 +32,7 @@ window.ReportHistory = (() => {
   }
 
   function save(report) {
+    if (!key) return;
     const {id, created_at: createdAt, subject_type: type, address} = report;
     if (typeof id !== 'string' || !idPattern.test(id) || typeof createdAt !== 'string'
         || !Number.isFinite(Date.parse(createdAt)) || !TokenAI.isSolanaAddress(address)
@@ -53,5 +59,5 @@ window.ReportHistory = (() => {
     return `/${type}/${encodeURIComponent(address)}?report=${encodeURIComponent(id)}`;
   }
 
-  return { entries, save, find, reportUrl };
+  return { ready, entries, save, find, reportUrl };
 })();

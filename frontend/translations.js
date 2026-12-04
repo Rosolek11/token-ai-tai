@@ -1,6 +1,46 @@
 /* English source text → Polish UI copy. Provider names and addresses stay unchanged. */
 (function (root) {
   const entries = `
+Solana access — Token AI|Dostęp Solana — Token AI
+SOLANA MAINNET|SOLANA MAINNET
+Sign in with a Solana wallet|Zaloguj się portfelem Solana
+Connect an extension and sign a one-time message to open the analysis tool. The signature does not authorize a transaction.|Połącz rozszerzenie i podpisz jednorazową wiadomość, aby otworzyć narzędzie. Podpis nie zatwierdza transakcji.
+Sign in with a Solana wallet, then enter a public token or wallet address to analyse.|Zaloguj się portfelem Solana, a następnie wpisz publiczny adres tokena lub portfela do analizy.
+Solana wallets|Portfele Solana
+Wallet sign-in required|Wymagane logowanie portfelem
+Opening your report. A three-second introduction.|Otwieranie raportu. Trzysekundowe wprowadzenie.
+Sign a message with your Solana wallet to start an analysis.|Podpisz wiadomość portfelem Solana, aby rozpocząć analizę.
+Connect via wallet|Połącz portfel
+Choose your Solana wallet.|Wybierz swój portfel Solana.
+Install a Solana wallet extension, then return to connect.|Zainstaluj rozszerzenie portfela Solana i wróć, aby się połączyć.
+Open analysis|Otwórz analizę
+Disconnect wallet|Rozłącz portfel
+Checking wallet access…|Sprawdzanie dostępu portfela…
+Enable JavaScript to sign in with a browser extension.|Włącz JavaScript, aby zalogować się przez rozszerzenie przeglądarki.
+PLANNED|W PLANACH
+XYZ access on Solana|Dostęp z XYZ na Solanie
+XYZ has not launched. Holdings and weekly limits are not checked yet.|Token XYZ jeszcze nie wystartował. Saldo i limity tygodniowe nie są jeszcze sprawdzane.
+Minimum XYZ value held|Minimalna wartość posiadanych XYZ
+Analyses per week|Analizy w tygodniu
+Get Phantom|Pobierz Phantom
+Get Trust Wallet|Pobierz Trust Wallet
+Get Solflare|Pobierz Solflare
+Get Backpack|Pobierz Backpack
+Connect your wallet and select a Solana account.|Połącz portfel i wybierz konto Solana.
+Select a Solana mainnet account that supports message signing.|Wybierz konto w sieci Solana Mainnet, które obsługuje podpisywanie wiadomości.
+Select a valid Solana address in your wallet.|Wybierz prawidłowy adres Solana w portfelu.
+Approve the sign-in message in your wallet.|Zatwierdź wiadomość logowania w swoim portfelu.
+The wallet returned an invalid signature.|Portfel zwrócił nieprawidłowy podpis.
+The signature could not be verified. Select the same Solana account or try another wallet.|Nie udało się zweryfikować podpisu. Wybierz to samo konto Solana lub spróbuj innego portfela.
+The sign-in request expired or was already used. Try again.|Żądanie logowania wygasło lub zostało już użyte. Spróbuj ponownie.
+Open Token AI from its configured address to sign in.|Otwórz Token AI pod skonfigurowanym adresem, aby się zalogować.
+Your wallet session ended. Sign in again.|Sesja portfela wygasła. Zaloguj się ponownie.
+The wallet request was cancelled.|Anulowano żądanie w portfelu.
+Wallet sign-in failed. Try again.|Nie udało się zalogować portfelem. Spróbuj ponownie.
+Could not disconnect the wallet. Try again.|Nie udało się rozłączyć portfela. Spróbuj ponownie.
+Analysis is available.|Analiza jest dostępna.
+Could not check wallet access. Reload the page to try again.|Nie udało się sprawdzić dostępu portfela. Odśwież stronę.
+Wallet access ↗|Dostęp portfelem ↗
 Review market conditions, liquidity and token risk.|Sprawdź sytuację na rynku, płynność i ryzyko tokena.
 Inspect recent public transactions and their status. The report covers a recent sample.|Sprawdź ostatnie publiczne transakcje i ich status. Raport obejmuje próbkę najnowszej aktywności.
 Paste a public wallet address|Wklej publiczny adres portfela

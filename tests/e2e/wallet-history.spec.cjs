@@ -38,6 +38,9 @@ test('wallet mode validates addresses, shows loading and opens saved activity wi
     await expect(page.locator('#address')).toHaveValue(address);
     await page.getByRole('button', {name:'Analyze wallet'}).click();
     await expect(page).toHaveURL(new RegExp(`/wallet/${address}$`));
+    await expect(page.locator('#report-intro')).toBeVisible();
+    await expect(page.locator('#report-app')).toHaveAttribute('inert','');
+    await expect(page.locator('#report-intro')).toBeHidden();
     await expect(page.locator('#wallet-message')).toHaveText('Loading wallet activity…');
     await expect(page.locator('#wallet-stage')).toHaveAttribute('aria-busy','true');
   } finally { release(); }

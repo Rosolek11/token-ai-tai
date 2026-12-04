@@ -8,10 +8,17 @@ window.TokenAI = (() => {
     GITHUB_SIGN_IN_REQUIRED: 'Your GitHub session ended. Sign in again to use Copilot.',
     GITHUB_OAUTH_NOT_CONFIGURED: 'GitHub sign-in is not configured on this server.',
     COPILOT_ANALYSIS_IN_PROGRESS: 'Copilot is already analysing a report for this session.',
+    WALLET_SIGNATURE_INVALID: 'The signature could not be verified. Select the same Solana account or try another wallet.',
+    WALLET_CHALLENGE_INVALID: 'The sign-in request expired or was already used. Try again.',
+    WALLET_ORIGIN_REQUIRED: 'Open Token AI from its configured address to sign in.',
   };
   const rateLimitMessage = 'API rate limit reached. Try again later.';
   const timeoutMessage = 'The request timed out. Check your connection and try again.';
   function requestError(status, code, fallback) {
+    if (code === 'WALLET_SIGN_IN_REQUIRED') {
+      window.location.assign('/access?' + new URLSearchParams({next:window.location.pathname + (window.location.search || '') + (window.location.hash || '')}));
+      return new Error('Your wallet session ended. Sign in again.');
+    }
     if (code === 'INVALID_ADDRESS') {
       return Object.assign(new Error(messages.INVALID_ADDRESS), { code });
     }

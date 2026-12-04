@@ -45,6 +45,8 @@ def test_wallet_and_history_pages_have_direct_navigation() -> None:
     wallet = client.get(f"/wallet/{ADDRESS}")
     assert wallet.status_code == 200
     assert 'id="wallet-report"' in wallet.text
+    assert 'id="report-intro"' in wallet.text
+    assert '/assets/report-intro.js' in wallet.text
     assert 'href="/history"' in wallet.text
     history = client.get("/history")
     assert history.status_code == 200

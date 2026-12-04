@@ -5,19 +5,20 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Literal
+from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from app.trading_activity import GmgnActivity, GmgnClient, get_gmgn_client
 from app.config import Settings
 from app.migrations import check_database_readiness
-from app import github_auth
+from app import github_auth, wallet_access
 from app.ai_analysis import AIAnalysisClient, AIAnalysisResult, get_ai_client
 from app.analysis_history import (
     AnalysisHistoryPage,
@@ -75,7 +76,10 @@ app.state.settings = Settings.from_env()
 app.state.history_store = AnalysisHistoryStore(app.state.settings.database_url)
 app.state.source_cache = SourceCache()
 app.state.github_sessions = github_auth.GitHubSessions()
+app.state.wallet_access = wallet_access.WalletAccess()
 app.include_router(github_auth.router)
+app.include_router(wallet_access.router)
+app.middleware("http")(wallet_access.protect_tools)
 app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="assets")
 _recent_reports: OrderedDict = OrderedDict()
 _report_lock = Lock()
@@ -84,21 +88,10 @@ REPORT_CACHE_SIZE = 64
 
 
 def validate_solana_address(address: str) -> None:
-    if not 32 <= len(address) <= 44:
-        raise HTTPException(status_code=422, detail="INVALID_ADDRESS")
-
-    alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-    decoded_value = 0
-    for character in address:
-        digit = alphabet.find(character)
-        if digit == -1:
-            raise HTTPException(status_code=422, detail="INVALID_ADDRESS")
-        decoded_value = decoded_value * 58 + digit
-
-    leading_zero_bytes = len(address) - len(address.lstrip("1"))
-    decoded_length = leading_zero_bytes + (decoded_value.bit_length() + 7) // 8
-    if decoded_length != 32:
-        raise HTTPException(status_code=422, detail="INVALID_ADDRESS")
+    try:
+        wallet_access.public_key(address)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail="INVALID_ADDRESS") from error
 
 
 class AnalysisRequest(BaseModel):
@@ -197,7 +190,8 @@ def health_ready(request: Request) -> JSONResponse:
 @app.get("/api/client-config")
 def client_config() -> dict[str, str]:
     """Expose only browser-safe configuration, never provider credentials."""
-    return {"apiBaseUrl": app.state.settings.public_api_base_url}
+    settings = app.state.settings
+    return {"apiBaseUrl": "" if settings.wallet_auth_required else settings.public_api_base_url}
 
 
 @app.get("/", include_in_schema=False)
@@ -210,15 +204,30 @@ def analysis_page() -> FileResponse:
     return FileResponse(FRONTEND_DIR / "analysis.html")
 
 
+@app.get("/access", include_in_schema=False)
+def wallet_access_page(request: Request, next: str = "/analysis") -> Response:
+    origin = app.state.settings.public_origin
+    if app.state.settings.wallet_auth_required and request.url.netloc != urlsplit(origin).netloc:
+        return RedirectResponse(origin + "/access?" + urlencode({"next": next}), status_code=303,
+                                headers=wallet_access.PRIVATE)
+    return FileResponse(FRONTEND_DIR / "access.html", headers=wallet_access.PRIVATE)
+
+
 @app.get("/token/{address}", include_in_schema=False)
-def token_report_page(address: str) -> FileResponse:
+def token_report_page(address: str) -> HTMLResponse:
     # Keep the address in the URL for direct visits and reloads.
-    return FileResponse(FRONTEND_DIR / "token.html")
+    return report_page("token.html")
 
 
 @app.get("/wallet/{address}", include_in_schema=False)
-def wallet_report_page(address: str) -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "wallet.html")
+def wallet_report_page(address: str) -> HTMLResponse:
+    return report_page("wallet.html")
+
+
+def report_page(filename: str) -> HTMLResponse:
+    page = (FRONTEND_DIR / filename).read_text(encoding="utf-8")
+    intro = (FRONTEND_DIR / "report-intro.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace("<!-- report-intro -->", intro.strip(), 1))
 
 
 @app.get("/history", include_in_schema=False)

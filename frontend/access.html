@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050b17" />
+    <title>Solana access — Token AI</title>
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/access.css" />
+    <script src="/assets/translations.js" defer></script>
+    <script src="/assets/i18n.js" defer></script>
+    <script src="/assets/analysis-common.js" defer></script>
+    <script src="/assets/access.js" defer></script>
+  </head>
+  <body class="access-page">
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Token AI — home">
+        <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
+        <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
+      </a>
+      <a class="header-link" href="/">Back to overview</a>
+    </header>
+    <main class="access-layout section-wrap">
+      <section class="access-login" aria-labelledby="wallet-access-title">
+        <p class="section-kicker">SOLANA MAINNET</p>
+        <h1 id="wallet-access-title">Sign in with a Solana wallet</h1>
+        <p>Connect an extension and sign a one-time message to open the analysis tool. The signature does not authorize a transaction.</p>
+        <button type="button" class="button button--primary access-open" id="wallet-open-dialog" hidden>Connect via wallet</button>
+        <div id="wallet-session-actions" class="access-actions" hidden>
+          <a id="wallet-continue" class="button button--primary" href="/analysis">Open analysis</a>
+          <button type="button" class="access-secondary" id="wallet-logout">Disconnect wallet</button>
+        </div>
+        <p id="wallet-access-status" class="access-status" role="status" aria-live="polite">Checking wallet access…</p>
+        <noscript>Enable JavaScript to sign in with a browser extension.</noscript>
+      </section>
+      <section class="access-plans" aria-labelledby="wallet-plans-title">
+        <p class="section-kicker">PLANNED</p>
+        <h2 id="wallet-plans-title">XYZ access on Solana</h2>
+        <p>XYZ has not launched. Holdings and weekly limits are not checked yet.</p>
+        <table>
+          <thead><tr><th scope="col">Minimum XYZ value held</th><th scope="col">Analyses per week</th></tr></thead>
+          <tbody id="wallet-plans"></tbody>
+        </table>
+      </section>
+    </main>
+    <dialog id="wallet-dialog" class="wallet-dialog" aria-labelledby="wallet-dialog-title" aria-describedby="wallet-dialog-description">
+      <p class="section-kicker">SOLANA MAINNET</p>
+      <h2 id="wallet-dialog-title">Wallet sign-in required</h2>
+      <p id="wallet-dialog-description">Sign a message with your Solana wallet to start an analysis.</p>
+      <button type="button" class="button button--primary wallet-connect" id="wallet-connect" autofocus>Connect via wallet</button>
+      <div id="wallet-providers" class="access-providers" aria-label="Solana wallets" hidden></div>
+      <p id="wallet-dialog-status" class="access-status" role="status" aria-live="polite"></p>
+    </dialog>
+  </body>
+</html>

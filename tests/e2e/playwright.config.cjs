@@ -15,11 +15,17 @@ module.exports = defineConfig({
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
   },
-  webServer: {
+  webServer: [{
     command: `${python} -m uvicorn app.main:app --host 127.0.0.1 --port 8010`,
     cwd: root,
-    url: `${baseURL}/analysis`,
-    env: { PUBLIC_API_BASE_URL: '' },
+    url: `${baseURL}/health`,
+    env: { PUBLIC_API_BASE_URL: '', TAI_WALLET_AUTH: '0' },
     reuseExistingServer: false,
-  },
+  }, {
+    command: `${python} -m uvicorn app.main:app --host 127.0.0.1 --port 8011 --no-access-log`,
+    cwd: root,
+    url: 'http://127.0.0.1:8011/health',
+    env: { TAI_PUBLIC_ORIGIN:'http://127.0.0.1:8011', TAI_WALLET_AUTH:'1', DATABASE_URL:'sqlite:///:memory:' },
+    reuseExistingServer: false,
+  }],
 });

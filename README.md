@@ -59,6 +59,12 @@ W raporcie tokena otwórz **AI summary** i kliknij **Sign in with GitHub**. Przy
 
 Przy publicznym wdrożeniu ustaw `GITHUB_LOCAL_SETUP=0` i użyj HTTPS. Ustaw publiczny adres w `TAI_PUBLIC_ORIGIN` i zarejestruj ścieżkę `/api/auth/github/callback` jako callback w ustawieniach aplikacji GitHub. Ustaw `GITHUB_OAUTH_CLIENT_ID` i `GITHUB_OAUTH_CLIENT_SECRET` w środowisku wdrożenia oraz `GITHUB_APP=1` w przypadku GitHub App. Hostuj interfejs i endpointy Copilota pod tym samym adresem. Logi proxy powinny pomijać parametry zapytań endpointów OAuth.
 
+## Logowanie portfelem Solana
+
+Narzędzie wymaga zalogowania przez `/access`. Użyj rozszerzenia obsługującego podpisywanie wiadomości Solana, np. Phantom, Trust Wallet, Solflare lub Backpack. Serwer weryfikuje jednorazowy podpis Ed25519 i tworzy ośmiogodzinną sesję. Podpis służy wyłącznie do uwierzytelnienia. Po restarcie procesu sesje wygasają. Frontend i API narzędzia korzystają z jednego adresu ustawionego w `TAI_PUBLIC_ORIGIN`, domyślnie `http://localhost:8000`. Publiczne wdrożenie wymaga HTTPS.
+
+Panel XYZ zapowiada przyszły dostęp na podstawie wartości tokena XYZ posiadanego na Solanie. Progi to 25 USD za 5 analiz, 40 USD za 10, 80 USD za 30, 150 USD za 60 oraz 300 USD za 100 analiz tygodniowo. Dopóki token nie wystartuje, żaden próg ani limit nie jest egzekwowany.
+
 ## Walidacja adresow API
 
 `POST /analyses/token` i `POST /analyses/wallet` przyjmuja JSON z polem `address`,

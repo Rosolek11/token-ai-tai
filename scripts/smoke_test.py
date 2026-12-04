@@ -6,10 +6,35 @@ Usage:
 
 import argparse
 import sys
+from base64 import b64encode
 
 import httpx
+from nacl.signing import SigningKey
 
 SECRET_FIELD_MARKERS = ("api_key", "secret", "password", "token")
+BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def wallet_address(key: bytes) -> str:
+    number = int.from_bytes(key, "big")
+    digits = []
+    while number:
+        number, remainder = divmod(number, 58)
+        digits.append(BASE58_ALPHABET[remainder])
+    return "1" * (len(key) - len(key.lstrip(b"\0"))) + "".join(reversed(digits))
+
+
+def sign_in(client: httpx.Client, headers: dict) -> None:
+    signer = SigningKey.generate()
+    address = wallet_address(bytes(signer.verify_key))
+    response = client.post("/api/auth/wallet/challenge", json={"address": address}, headers=headers)
+    response.raise_for_status()
+    challenge = response.json()
+    signature = b64encode(signer.sign(challenge["message"].encode()).signature).decode()
+    response = client.post("/api/auth/wallet/verify", headers=headers, json={
+        "address": address, "nonce": challenge["nonce"], "signature": signature,
+    })
+    response.raise_for_status()
 
 
 def run_smoke_test(client: httpx.Client) -> list[str]:
@@ -39,12 +64,25 @@ def run_smoke_test(client: httpx.Client) -> list[str]:
         raise AssertionError("Secret-like key exposed in /api/client-config")
     passed.append("GET /api/client-config -> 200 browser-safe")
 
-    invalid = client.post("/analyses/token", json={"address": "invalid-address"})
+    session = client.get("/api/auth/wallet/session")
+    session.raise_for_status()
+    required = session.json()["required"]
+    headers = {"Origin": str(client.base_url).rstrip("/")}
+    if required:
+        blocked = client.post("/analyses/token", json={"address": "invalid-address"}, headers=headers)
+        if blocked.status_code != 401 or blocked.json() != {"detail": "WALLET_SIGN_IN_REQUIRED"}:
+            raise AssertionError("Analysis must require wallet authentication")
+        sign_in(client, headers)
+    try:
+        invalid = client.post("/analyses/token", json={"address": "invalid-address"}, headers=headers)
+    finally:
+        if required:
+            client.post("/api/auth/wallet/logout", headers=headers).raise_for_status()
     if invalid.status_code != 422 or invalid.json() != {"detail": "INVALID_ADDRESS"}:
         raise AssertionError(
             f"Validation smoke check failed: {invalid.status_code} {invalid.text}"
         )
-    passed.append("POST /analyses/token (invalid) -> 422 INVALID_ADDRESS")
+    passed.append("POST /analyses/token (invalid) -> 422 INVALID_ADDRESS" + (" after wallet sign-in" if required else ""))
 
     return passed
 
