@@ -4,8 +4,28 @@ const walletRetry = document.getElementById('wallet-retry');
 const walletCopy = document.getElementById('wallet-copy');
 const walletRefresh = document.getElementById('wallet-refresh');
 const walletSolscanLink = document.getElementById('wallet-solscan-link');
+const walletMoreTransactions = document.getElementById('wallet-more-transactions');
 
 let walletAiRequestId = 0;
+const initialTransactionCount = 10;
+let walletTransactionRows = [];
+let walletTransactionsExpanded = false;
+
+function updateTransactionVisibility() {
+  walletTransactionRows.forEach((row,index) => {
+    row.hidden = !walletTransactionsExpanded && index >= initialTransactionCount;
+  });
+  walletMoreTransactions.hidden = walletTransactionRows.length <= initialTransactionCount;
+  walletMoreTransactions.setAttribute('aria-expanded', String(walletTransactionsExpanded));
+  walletMoreTransactions.textContent = walletTransactionsExpanded
+    ? 'Show fewer transactions'
+    : 'Show more transactions';
+}
+walletMoreTransactions.addEventListener('click', () => {
+  walletTransactionsExpanded = !walletTransactionsExpanded;
+  updateTransactionVisibility();
+  if (walletTransactionsExpanded) walletTransactionRows[initialTransactionCount]?.querySelector('a')?.focus();
+});
 
 function showMessage(text, state) {
   walletMessage.textContent = text;
@@ -115,11 +135,10 @@ function walletTransactionRow(transaction) {
 function renderAssetsSection(assets) {
   const section = document.getElementById('wallet-assets-section');
   if (!section) return;
-  if (!assets || !['ok', 'partial', 'no_data'].includes(assets.status)) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
+  section.hidden = !['ok', 'partial', 'no_data'].includes(assets?.status);
+  const details = document.getElementById('wallet-assets-details');
+  if (details) details.hidden = section.hidden;
+  if (section.hidden) return;
 
   setText('wallet-total-usd', TokenAI.formatUsd(assets.total_portfolio_value_usd));
   setText(
@@ -223,11 +242,10 @@ function renderAssetsSection(assets) {
 function renderBehaviorSection(behavior, summary) {
   const section = document.getElementById('wallet-behavior-section');
   if (!section) return;
-  if (!behavior) {
-    section.hidden = true;
-    return;
-  }
-  section.hidden = false;
+  section.hidden = !behavior;
+  const details = document.getElementById('wallet-behavior-details');
+  if (details) details.hidden = section.hidden;
+  if (section.hidden) return;
 
   const paceLabels = {
     none: 'NO RECENT TXS',
@@ -536,8 +554,12 @@ function showWalletReport(report) {
       ? summary.by_status[status] ?? 0
       : 'No data';
   }
-  list.replaceChildren(...transactions.map(walletTransactionRow));
+  walletTransactionRows = transactions.map(walletTransactionRow);
+  walletTransactionsExpanded = false;
+  list.replaceChildren(...walletTransactionRows);
+  updateTransactionVisibility();
   list.hidden = transactions.length === 0;
+  document.getElementById('wallet-empty-transactions').hidden = !list.hidden;
 
   note.textContent = '';
   if (history?.is_truncated || history?.history_complete === false) {

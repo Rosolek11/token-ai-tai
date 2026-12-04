@@ -35,17 +35,19 @@
         <section class="analysis-card" aria-labelledby="analysis-title">
           <p class="section-kicker">01 / NEW ANALYSIS</p>
           <h1 id="analysis-title">Start with an address<span>.</span></h1>
-          <p class="analysis-intro">Choose what you want to explore, then enter a public Solana address.</p>
+          <p class="analysis-intro">The address you analyze can differ from your sign-in wallet.</p>
           <form id="analysis-form" novalidate>
             <fieldset class="analysis-type">
               <legend class="panel-label">ANALYSIS TYPE</legend>
               <label class="analysis-choice"><input type="radio" name="subject-type" value="token" checked /><span class="analysis-choice__icon" aria-hidden="true">◈</span><span><strong>Token</strong><small>Contract address</small></span></label>
               <label class="analysis-choice"><input type="radio" name="subject-type" value="wallet" /><span class="analysis-choice__icon" aria-hidden="true">⌘</span><span><strong>Wallet</strong><small>Public address</small></span></label>
             </fieldset>
-            <p id="analysis-scope" class="analysis-scope">Review market conditions, liquidity and token risk.</p>
             <label class="analysis-label" for="address">SOLANA ADDRESS</label>
-            <input id="address" name="address" class="analysis-input" type="text" required minlength="32" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a token or wallet address" aria-describedby="address-hint analysis-message" />
-            <p id="address-hint" class="analysis-hint">Use a valid Solana Base58 address (32–44 characters).</p>
+            <div class="analysis-address-row">
+              <input id="address" name="address" class="analysis-input" type="text" required minlength="32" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a Solana token address" aria-describedby="analysis-scope analysis-message" />
+              <button id="paste-address" class="analysis-paste" type="button" aria-controls="address">Paste</button>
+            </div>
+            <p id="analysis-scope" class="analysis-scope">Use a token contract address to check its market activity and risk.</p>
             <button id="use-example" class="example-address" type="button">Try an example <span id="example-label">Wrapped SOL ↗</span></button>
             <button id="analysis-submit" class="button button--primary analysis-submit" type="submit"><span>Analyze address</span><span class="button-arrow" aria-hidden="true">↗</span></button>
             <p id="analysis-message" class="analysis-message" role="status" aria-live="polite"></p>

@@ -2,6 +2,7 @@
 window.ReportIntro = (() => {
   const intro = document.getElementById('report-intro');
   const app = document.getElementById('report-app');
+  const isReport = /^\/(token|wallet)\//.test(window.location.pathname);
   const continuationKey = 'tai-intro-continuation';
   let timer;
   let resolve;
@@ -35,7 +36,9 @@ window.ReportIntro = (() => {
   }
   window.addEventListener('pagehide', finish);
   window.addEventListener('pageshow', event => {
-    if (event.persisted && !document.getElementById('wallet-dialog')?.open) start();
+    if (!event.persisted) return;
+    if (isReport) finish();
+    else if (!document.getElementById('wallet-dialog')?.open) start();
   });
   function continueAt(path) {
     if (!intro) return;
@@ -50,6 +53,10 @@ window.ReportIntro = (() => {
         return;
       }
     } catch { /* Run the introduction when storage is unavailable. */ }
+    if (isReport && window.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward') {
+      finish();
+      return;
+    }
     start();
   }
   return { start, finish, enter, continueAt, whenFinished: () => completion };

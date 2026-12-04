@@ -47,6 +47,21 @@ Analysis is available.|Analiza jest dostępna.
 Could not check wallet access. Reload the page to try again.|Nie udało się sprawdzić dostępu portfela. Odśwież stronę.
 Wallet access ↗|Dostęp portfelem ↗
 Review market conditions, liquidity and token risk.|Sprawdź sytuację na rynku, płynność i ryzyko tokena.
+The address you analyze can differ from your sign-in wallet.|Możesz analizować adres inny niż adres portfela użytego do logowania.
+Use a token contract address to check its market activity and risk.|Podaj adres kontraktu tokena, aby sprawdzić jego aktywność rynkową i ryzyko.
+Use a public wallet address to see a recent sample of its transactions.|Podaj publiczny adres portfela, aby zobaczyć próbkę jego ostatnich transakcji.
+Paste a Solana token address|Wklej adres tokena Solana
+Paste|Wklej
+Address pasted.|Adres został wklejony.
+The clipboard does not contain a valid Solana address.|W schowku nie ma poprawnego adresu Solana.
+The clipboard is empty.|Schowek jest pusty.
+Could not read the clipboard. Paste directly into the address field.|Nie udało się odczytać schowka. Wklej adres bezpośrednio w polu.
+Choose Token or Wallet to see how an AI summary connects the available facts and shows what is missing.|Wybierz Token lub Portfel, aby zobaczyć, jak podsumowanie AI łączy dostępne fakty i wskazuje braki danych.
+Illustrative example|Przykład poglądowy
+Trading is concentrated in one pool. Holder data is missing, so we cannot tell whether a few wallets control most of the supply.|Handel skupia się w jednej puli. Brakuje danych o posiadaczach, więc nie da się ustalić, czy kilka portfeli kontroluje większość podaży.
+Evidence in this example: pool liquidity and holder coverage.|Dane w tym przykładzie: płynność puli i zakres danych o posiadaczach.
+Most recent transactions were swaps. The sample covers one day, so it only describes recent activity.|Większość ostatnich transakcji to wymiany. Próbka obejmuje jeden dzień, więc opisuje tylko niedawną aktywność.
+Evidence in this example: transaction types and dates.|Dane w tym przykładzie: typy i daty transakcji.
 Inspect recent public transactions and their status. The report covers a recent sample.|Sprawdź ostatnie publiczne transakcje i ich status. Raport obejmuje próbkę najnowszej aktywności.
 Paste a public wallet address|Wklej publiczny adres portfela
 Analyze wallet|Analizuj portfel
@@ -124,6 +139,13 @@ NO FINANCIAL ADVICE|NIE JEST PORADĄ FINANSOWĄ
 From address|Od adresu
 to understanding.|do zrozumienia.
 The planned workflow separates raw data from interpretation. Every insight should be traceable to its source.|Planowany proces oddziela surowe dane od interpretacji. Każdy wniosek powinien mieć wskazane źródło.
+Each report shows the available measurements, where they came from and what is missing.|Każdy raport pokazuje dostępne dane, ich źródła i informacje o brakach.
+Token reports combine market data, risk checks and holder data. Wallet reports show a sample of recent on-chain activity.|Raporty tokenów łączą dane rynkowe, sygnały ryzyka i dane o posiadaczach. Raporty portfeli pokazują próbkę ostatniej aktywności w sieci.
+When AI is available, the summary explains key findings and points to the facts behind them.|Gdy AI jest dostępne, podsumowanie wyjaśnia najważniejsze wnioski i wskazuje fakty, na których się opierają.
+DEX Screener supplies market data. RugCheck, DEXTools and GMGN contribute risk signals, Solscan supplies token holder data, and Solana RPC supplies wallet activity. Coverage varies by address and source availability.|DEX Screener dostarcza dane rynkowe. RugCheck, DEXTools i GMGN dostarczają sygnały ryzyka, Solscan dane o posiadaczach tokenów, a Solana RPC dane o aktywności portfeli. Zakres zależy od adresu i dostępności źródeł.
+Report data sources|Źródła danych raportu
+Enter a public Solana token or wallet address to explore its report and the sources behind it.|Podaj publiczny adres tokena lub portfela Solana, aby zobaczyć raport i jego źródła.
+Report service is reachable|Serwer raportów odpowiada
 INPUT|WEJŚCIE
 Enter an address|Wprowadź adres
 A token contract or public Solana wallet address. No wallet connection or private keys required.|Adres kontraktu tokena lub publiczny adres portfela Solana. Bez podłączania portfela i podawania kluczy prywatnych.
@@ -372,6 +394,22 @@ Top wallet concentrations will be listed when available.|Koncentracja największ
 Security & AI telemetry|Telemetria bezpieczeństwa i AI
 Verify on RugCheck ↗|Sprawdź w RugCheck ↗
 Report context|Kontekst raportu
+Market & activity|Rynek i aktywność
+Risk & holders|Ryzyko i posiadacze
+Incomplete data coverage|Niepełne dane źródłowe
+View source status ↗|Sprawdź status źródeł ↗
+Time window|Okno czasu
+Buys|Kupna
+Sells|Sprzedaże
+Volume / USD|Wolumen / USD
+Full AI summary|Pełne podsumowanie AI
+Transaction breakdown|Struktura transakcji
+Show more transactions|Pokaż więcej transakcji
+Show fewer transactions|Pokaż mniej transakcji
+You can analyze any public address, including one different from your sign-in wallet.|Możesz przeanalizować dowolny publiczny adres, także inny niż adres portfela użytego do logowania.
+Connect your Solana wallet and sign a one-time message to verify that it belongs to you. Signing does not send a transaction.|Połącz portfel Solana i podpisz jednorazową wiadomość, aby potwierdzić, że należy do Ciebie. Podpisanie wiadomości nie wysyła transakcji.
+Connect wallet|Połącz portfel
+View planned limits|Zobacz planowane limity
 THE SIGNAL PATH|ŚCIEŻKA SYGNAŁU
 No wallet connection required|Bez podłączania portfela
 Market snapshot|Obraz rynku
@@ -633,6 +671,8 @@ PARTIAL REPORT|RAPORT CZĘŚCIOWY
 Market data unavailable|Dane rynkowe niedostępne
 Market data is unavailable. You can still inspect the other report sections.|Dane rynkowe są niedostępne. Nadal możesz przeglądać pozostałe sekcje raportu.
 Report ready. Coverage varies by section.|Raport gotowy. Zakres dostępnych danych zależy od sekcji.
+Report refreshed|Raport odświeżony
+Market data retrieval time unavailable.|Czas pobrania danych rynkowych jest niedostępny.
 Provider-reported holder concentration.|Koncentracja posiadaczy według dostawcy.
 Total supply|Łączna podaż
 Reported holder count|Liczba posiadaczy według dostawcy

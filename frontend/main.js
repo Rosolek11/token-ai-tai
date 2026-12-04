@@ -3,6 +3,8 @@ const views = {
     title: 'Token anatomy',
     description: 'Market data, security signals and on-chain activity — brought together in context, beyond a single isolated metric.',
     badge: 'TOKEN VIEW',
+    summary: 'Trading is concentrated in one pool. Holder data is missing, so we cannot tell whether a few wallets control most of the supply.',
+    evidence: 'Evidence in this example: pool liquidity and holder coverage.',
     modules: [
       ['01', 'Market', 'Liquidity and volume'],
       ['02', 'Security', 'Risk signals'],
@@ -13,6 +15,8 @@ const views = {
     title: 'Wallet profile',
     description: 'Activity history, transaction patterns and token exposure — presented alongside the limits of the available data.',
     badge: 'WALLET VIEW',
+    summary: 'Most recent transactions were swaps. The sample covers one day, so it only describes recent activity.',
+    evidence: 'Evidence in this example: transaction types and dates.',
     modules: [
       ['01', 'Activity', 'Transaction history'],
       ['02', 'Exposure', 'Token holdings'],
@@ -37,6 +41,8 @@ function renderMode(mode) {
   panel.setAttribute('aria-labelledby', `tab-${mode}`);
   document.getElementById('preview-title').replaceChildren(document.createTextNode(view.title), Object.assign(document.createElement('span'), { textContent: '.' }));
   document.getElementById('preview-description').textContent = view.description;
+  document.getElementById('preview-ai-summary').textContent = view.summary;
+  document.getElementById('preview-ai-evidence').textContent = view.evidence;
   document.querySelector('.preview-badge').lastChild.textContent = ` ${view.badge}`;
   modules.replaceChildren(...view.modules.map(([number, label, detail]) => {
     const card = document.createElement('div');
@@ -91,7 +97,7 @@ async function checkApi() {
     const health = await response.json();
     if (health.status !== 'ok') throw new Error('API health check failed');
     statusEl.textContent = 'API connected';
-    detailEl.textContent = 'Ready for future integrations';
+    detailEl.textContent = 'Report service is reachable';
     lightEl.classList.add('is-online');
   } catch {
     statusEl.textContent = 'API unavailable';

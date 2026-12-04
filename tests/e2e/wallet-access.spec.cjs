@@ -57,14 +57,14 @@ for (const provider of ['Phantom', 'Trust Wallet']) {
     await expect(popup.getByText('No XYZ tokens required.')).toBeVisible();
     await expect(popup.getByRole('button')).toHaveCount(1);
     await expect(popup.getByRole('button', {name:provider, exact:true})).toHaveCount(0);
-    await popup.getByRole('button', {name:'Connect via wallet'}).click();
+    await popup.getByRole('button', {name:'Connect wallet'}).click();
     await expect(page).toHaveURL(/\/analysis$/);
     await expect(page.locator('#analysis-form')).toBeVisible();
     await expect(page.locator('#report-intro')).toBeHidden();
     await page.getByRole('link', {name:/Wallet access/}).click();
     await expect(page.locator('#wallet-access-status')).toHaveText(address);
     await page.getByRole('button', {name:'Disconnect wallet'}).click();
-    await expect(popup.getByRole('button', {name:'Connect via wallet'})).toBeVisible();
+    await expect(popup.getByRole('button', {name:'Connect wallet'})).toBeVisible();
     await page.goto('/history');
     await expect(page).toHaveURL(/\/access\?next=%2Fhistory$/);
   });
@@ -80,11 +80,11 @@ test('only reveals the installed wallets after opening the chooser', async ({pag
   await page.goto('/analysis');
   const popup = page.getByRole('dialog');
   await expect(popup.getByRole('button')).toHaveCount(1);
-  await popup.getByRole('button', {name:'Connect via wallet'}).click();
+  await popup.getByRole('button', {name:'Connect wallet'}).click();
   await expect(popup.getByRole('button')).toHaveText(['Phantom', 'Trust Wallet']);
   await page.keyboard.press('Escape');
   await expect(popup).toBeHidden();
-  await page.getByRole('button', {name:'Connect via wallet'}).click();
+  await page.getByRole('button', {name:'Connect wallet'}).click();
   await expect(popup.getByRole('button')).toHaveCount(1);
 });
 
@@ -93,7 +93,7 @@ test('offers extension installation after clicking connect without a detected wa
   await page.goto('/analysis');
   const popup = page.getByRole('dialog');
   await expect(popup.getByRole('link')).toHaveCount(0);
-  await popup.getByRole('button', {name:'Connect via wallet'}).click();
+  await popup.getByRole('button', {name:'Connect wallet'}).click();
   await expect(popup.getByRole('link', {name:'Get Phantom'})).toBeVisible();
   await expect(popup.getByRole('link', {name:'Get Trust Wallet'})).toBeVisible();
 });

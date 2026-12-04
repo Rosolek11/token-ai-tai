@@ -10,9 +10,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="stylesheet" href="/assets/token.css" />
     <link rel="stylesheet" href="/assets/report-intro.css" />
+    <link rel="stylesheet" href="/assets/report-header.css" />
     <script src="/assets/translations.js" defer></script>
     <script src="/assets/i18n.js" defer></script>
     <script src="/assets/analysis-common.js" defer></script>
@@ -25,12 +27,15 @@
     <div id="report-app" class="analysis-page">
     <div class="ambient-grid" aria-hidden="true"></div>
     <div class="ambient-glow ambient-glow--right" aria-hidden="true"></div>
-    <header class="site-header">
+    <header class="site-header report-header">
       <a class="brand" href="/" aria-label="Token AI — home">
         <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
         <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
       </a>
-      <a class="header-link" href="/analysis"><span aria-hidden="true">←</span> New analysis</a>
+      <nav class="report-nav" aria-label="Report navigation">
+        <a class="report-nav__history" href="/history">Report history</a>
+        <a class="report-nav__new-analysis" href="/analysis?type=wallet"><span>New analysis</span> <span aria-hidden="true">↗</span></a>
+      </nav>
     </header>
     <main class="analysis-main section-wrap">
       <section class="analysis-card wallet-card" aria-labelledby="analysis-title">
@@ -53,84 +58,9 @@
           <a id="wallet-retry" class="example-address" hidden>Run a new wallet analysis ↗</a>
 
           <div id="wallet-report" class="wallet-report-stack" hidden>
-            <section id="wallet-assets-section" class="market-report wallet-section" aria-labelledby="wallet-assets-title" hidden>
-              <div class="market-report__heading">
-                <div>
-                  <p class="section-kicker">01 / PORTFOLIO &amp; EXPOSURE</p>
-                  <h2 id="wallet-assets-title">Assets &amp; USD valuation</h2>
-                </div>
-                <span class="market-report__badge">Solana RPC · DEX Screener</span>
-              </div>
-              <dl class="market-metrics">
-                <div class="market-metric">
-                  <dt>Valued portfolio</dt>
-                  <dd id="wallet-total-usd">No data</dd>
-                  <small id="wallet-valuation-scope">Market-priced holdings</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Native SOL</dt>
-                  <dd id="wallet-sol-balance">No data</dd>
-                  <small id="wallet-sol-usd">Native balance</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Fungible tokens</dt>
-                  <dd id="wallet-token-count">No data</dd>
-                  <small id="wallet-tokens-usd">SPL &amp; Token-2022</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Dominant asset</dt>
-                  <dd id="wallet-dominant-asset">No data</dd>
-                  <small id="wallet-nft-count">Share of valued portfolio</small>
-                </div>
-              </dl>
-              <p id="wallet-valuation-note" class="wallet-report__note" hidden></p>
-              <h3 class="security-subheading">TOKEN HOLDINGS</h3>
-              <ul id="wallet-holdings-list" class="security-flags-list wallet-holdings-list" aria-label="Token holdings"></ul>
-            </section>
-
-            <section id="wallet-behavior-section" class="market-report wallet-section" aria-labelledby="wallet-behavior-title" hidden>
-              <div class="market-report__heading">
-                <div>
-                  <p class="section-kicker">02 / BEHAVIOR &amp; RESEARCH SIGNALS</p>
-                  <h2 id="wallet-behavior-title">Behavioral profile</h2>
-                </div>
-                <span id="wallet-pace-badge" class="market-report__badge">SAMPLE WINDOW</span>
-              </div>
-              <div class="report-pair-summary wallet-style-box">
-                <span>OBSERVED ACTIVITY STYLE</span>
-                <strong id="wallet-style-label" class="wallet-style-heading">Insufficient data</strong>
-                <p id="wallet-behavior-summary"></p>
-              </div>
-              <dl class="market-metrics">
-                <div class="market-metric">
-                  <dt>DEX swap share</dt>
-                  <dd id="wallet-swap-share">No data</dd>
-                  <small>Of classified sample txs</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Transfer share</dt>
-                  <dd id="wallet-transfer-share">No data</dd>
-                  <small>Direct SOL &amp; token transfers</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Failure rate</dt>
-                  <dd id="wallet-failure-rate">No data</dd>
-                  <small>Reverted transactions in sample</small>
-                </div>
-                <div class="market-metric">
-                  <dt>Sampled fees</dt>
-                  <dd id="wallet-total-fees">No data</dd>
-                  <small id="wallet-cadence-note">Network fees in decoded txs</small>
-                </div>
-              </dl>
-              <h3 class="security-subheading">OBSERVED SIGNALS</h3>
-              <ul id="wallet-signals-list" class="security-flags-list" aria-label="Wallet research signals"></ul>
-            </section>
-
             <section id="wallet-ai-section" class="market-report wallet-section" aria-labelledby="wallet-ai-title">
               <div class="market-report__heading">
                 <div>
-                  <p class="section-kicker">03 / AI INTERPRETATION</p>
                   <h2 id="wallet-ai-title">AI summary</h2>
                 </div>
                 <span id="wallet-ai-score" class="market-report__badge" hidden></span>
@@ -142,40 +72,122 @@
                 </div>
                 <div id="wallet-copilot-actions" class="wallet-copilot-actions"></div>
               </div>
-              <p id="wallet-ai-summary" class="wallet-ai-text">AI analysis is loading…</p>
-              <div id="wallet-ai-facts-wrap" class="wallet-ai-facts" hidden>
-                <span class="wallet-ai-facts__label">Evidence references</span>
+              <p id="wallet-ai-summary" class="wallet-ai-text" aria-live="polite">AI analysis is loading…</p>
+              <details id="wallet-ai-facts-wrap" class="wallet-ai-facts" hidden>
+                <summary class="wallet-ai-facts__label">Evidence references</summary>
                 <div id="wallet-ai-facts" class="wallet-chips"></div>
-              </div>
+              </details>
               <p class="wallet-ai-disclaimer">Informational only. This is not investment advice.</p>
             </section>
 
             <section class="market-report wallet-report wallet-section" aria-labelledby="wallet-report-title">
               <div class="market-report__heading">
                 <div>
-                  <p class="section-kicker">04 / TRANSACTION SAMPLE</p>
                   <h2 id="wallet-report-title">Wallet activity report</h2>
                 </div>
                 <span class="market-report__badge">Solana RPC · Solscan links</span>
               </div>
               <dl class="market-metrics">
                 <div class="market-metric"><dt>Recent transactions</dt><dd id="wallet-count">No data</dd></div>
-                <div class="market-metric"><dt>Successful</dt><dd id="wallet-success">No data</dd></div>
-                <div class="market-metric"><dt>Failed</dt><dd id="wallet-failed">No data</dd></div>
-                <div class="market-metric"><dt>Unknown status</dt><dd id="wallet-unknown">No data</dd></div>
               </dl>
-              <div id="wallet-type-breakdown" class="wallet-chips wallet-type-chips" hidden></div>
               <p id="wallet-activity-window" class="wallet-window-meta" hidden></p>
               <p id="wallet-history-note" class="wallet-report__note" hidden></p>
+              <p id="wallet-empty-transactions" class="wallet-window-meta" hidden>No transactions found in the checked history.</p>
               <ul id="wallet-transactions" class="wallet-report__transactions" aria-label="Recent transactions" hidden></ul>
+              <button id="wallet-more-transactions" class="report-copy" type="button" aria-controls="wallet-transactions" aria-expanded="false" hidden>Show more transactions</button>
+              <details class="wallet-details">
+                <summary>Transaction breakdown</summary>
+                <dl class="market-metrics">
+                  <div class="market-metric"><dt>Successful</dt><dd id="wallet-success">No data</dd></div>
+                  <div class="market-metric"><dt>Failed</dt><dd id="wallet-failed">No data</dd></div>
+                  <div class="market-metric"><dt>Unknown status</dt><dd id="wallet-unknown">No data</dd></div>
+                </dl>
+                <div id="wallet-type-breakdown" class="wallet-chips wallet-type-chips" hidden></div>
+              </details>
             </section>
+
+            <details id="wallet-assets-details" class="wallet-details" hidden>
+              <summary>Assets &amp; USD valuation</summary>
+              <section id="wallet-assets-section" class="market-report wallet-section" aria-labelledby="wallet-assets-title" hidden>
+                <div class="market-report__heading">
+                  <div>
+                    <p class="section-kicker">01 / PORTFOLIO &amp; EXPOSURE</p>
+                    <h2 id="wallet-assets-title">Assets &amp; USD valuation</h2>
+                  </div>
+                  <span class="market-report__badge">Solana RPC · DEX Screener</span>
+                </div>
+                <dl class="market-metrics">
+                  <div class="market-metric">
+                    <dt>Valued portfolio</dt>
+                    <dd id="wallet-total-usd">No data</dd>
+                    <small id="wallet-valuation-scope">Market-priced holdings</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Native SOL</dt>
+                    <dd id="wallet-sol-balance">No data</dd>
+                    <small id="wallet-sol-usd">Native balance</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Fungible tokens</dt>
+                    <dd id="wallet-token-count">No data</dd>
+                    <small id="wallet-tokens-usd">SPL &amp; Token-2022</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Dominant asset</dt>
+                    <dd id="wallet-dominant-asset">No data</dd>
+                    <small id="wallet-nft-count">Share of valued portfolio</small>
+                  </div>
+                </dl>
+                <p id="wallet-valuation-note" class="wallet-report__note" hidden></p>
+                <h3 class="security-subheading">TOKEN HOLDINGS</h3>
+                <ul id="wallet-holdings-list" class="security-flags-list wallet-holdings-list" aria-label="Token holdings"></ul>
+              </section>
+            </details>
+
+            <details id="wallet-behavior-details" class="wallet-details" hidden>
+              <summary>Behavioral profile</summary>
+              <section id="wallet-behavior-section" class="market-report wallet-section" aria-labelledby="wallet-behavior-title" hidden>
+                <div class="market-report__heading">
+                  <div>
+                    <p class="section-kicker">02 / BEHAVIOR &amp; RESEARCH SIGNALS</p>
+                    <h2 id="wallet-behavior-title">Behavioral profile</h2>
+                  </div>
+                  <span id="wallet-pace-badge" class="market-report__badge">SAMPLE WINDOW</span>
+                </div>
+                <div class="report-pair-summary wallet-style-box">
+                  <span>OBSERVED ACTIVITY STYLE</span>
+                  <strong id="wallet-style-label" class="wallet-style-heading">Insufficient data</strong>
+                  <p id="wallet-behavior-summary"></p>
+                </div>
+                <dl class="market-metrics">
+                  <div class="market-metric">
+                    <dt>DEX swap share</dt>
+                    <dd id="wallet-swap-share">No data</dd>
+                    <small>Of classified sample txs</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Transfer share</dt>
+                    <dd id="wallet-transfer-share">No data</dd>
+                    <small>Direct SOL &amp; token transfers</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Failure rate</dt>
+                    <dd id="wallet-failure-rate">No data</dd>
+                    <small>Reverted transactions in sample</small>
+                  </div>
+                  <div class="market-metric">
+                    <dt>Sampled fees</dt>
+                    <dd id="wallet-total-fees">No data</dd>
+                    <small id="wallet-cadence-note">Network fees in decoded txs</small>
+                  </div>
+                </dl>
+                <h3 class="security-subheading">OBSERVED SIGNALS</h3>
+                <ul id="wallet-signals-list" class="security-flags-list" aria-label="Wallet research signals"></ul>
+              </section>
+            </details>
           </div>
         </section>
         <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
-        <nav class="analysis-links" aria-label="Report navigation">
-          <a class="analysis-back" href="/analysis?type=wallet">← New analysis</a>
-          <a class="analysis-back" href="/history">Report history ↗</a>
-        </nav>
       </section>
     </main>
     </div>

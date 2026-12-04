@@ -19,7 +19,7 @@ function element() {
   };
 }
 function page(fetchHandler = async () => { throw new Error('Unexpected request'); }, pathname = '/analysis') {
-  const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example', 'analysis-scope', 'example-label',
+  const names = ['analysis-form', 'address', 'analysis-submit', 'analysis-message', 'use-example', 'analysis-scope', 'example-label', 'paste-address',
     'wallet-stage', 'wallet-message', 'wallet-retry', 'wallet-copy', 'wallet-refresh', 'wallet-solscan-link',
     'wallet-report', 'wallet-report-address', 'wallet-count', 'wallet-success', 'wallet-failed',
     'wallet-unknown', 'wallet-transactions', 'wallet-history-note',
@@ -29,6 +29,7 @@ function page(fetchHandler = async () => { throw new Error('Unexpected request')
     'wallet-swap-share', 'wallet-transfer-share', 'wallet-failure-rate', 'wallet-total-fees', 'wallet-cadence-note', 'wallet-signals-list',
     'wallet-ai-section', 'wallet-ai-score', 'wallet-copilot-account', 'wallet-copilot-label', 'wallet-copilot-login', 'wallet-copilot-actions',
     'wallet-ai-summary', 'wallet-ai-facts-wrap', 'wallet-ai-facts', 'wallet-type-breakdown', 'wallet-activity-window',
+    'wallet-more-transactions', 'wallet-empty-transactions',
     'market-report', 'loading-state', 'error-state', 'report-content', 'refresh-report', 'refresh-label', 'report-last-updated',
     'retry-analysis', 'copy-address', 'report-address', 'report-stage', 'report-state-badge',
     'report-state-label', 'report-status', 'source-state', 'source-led', 'error-title',
@@ -194,7 +195,7 @@ test('report renders metrics, exact source and clears stale values on empty resp
   current.common.updateMarketReport({ market_data: {} }, address);
   for (const metric of ['price_usd','liquidity_usd','volume_24h_usd','price_change_24h_percent','updated_at']) assert.equal(current.metric(metric), 'No data');
 });
-test('each market metric receives its source and fetch timestamp', () => {
+test('market metrics name their source and share a timestamp for the section', () => {
   const current = page();
   const card = element(); card.children.dd = element();
   card.querySelector = selector => card.children[selector] || (selector === '[data-metric-provenance]' ? card.appended?.find(node => node.dataset.metricProvenance) : undefined);
@@ -202,7 +203,9 @@ test('each market metric receives its source and fetch timestamp', () => {
   current.context.document.createElement = () => element();
   current.common.updateMarketReport(data(), address);
   const provenance = card.appended[0];
-  assert.match(provenance.textContent, /^DEXSCREENER · Retrieved /);
+  assert.equal(provenance.textContent, 'DEX Screener');
+  assert.notEqual(current.metric('updated_at'), 'No data');
+  assert.equal(current.elements['market-report'].children['[data-market-value="updated_at"]'].attributes.datetime, data().market_data.updated_at);
 });
 for (const source_url of ['javascript:alert(1)', 'http://example.test', 'malformed']) {
   test(`unsafe source falls back to DEX Screener: ${source_url}`, () => {
@@ -459,6 +462,7 @@ test('refresh keeps the report visible, updates its time and ignores duplicate r
   await pending;
 
   assert.equal(current.metric('price_usd'), '$201.00');
+  assert.match(current.elements['report-status'].textContent, /^Report refreshed · Market data retrieved at \d{2}:\d{2}:\d{2}$/);
   assert.equal(current.elements['report-state-badge'].dataset.state, 'ready');
   assert.equal(current.elements['refresh-report'].disabled, false);
   assert.equal(current.elements['report-last-updated'].dataset.state, 'current');
@@ -552,10 +556,9 @@ test('complete report renders Solscan fixture and keeps other sections visible t
 
   await current.report();
   const overview = contents(screen('intelligence'));
-  assert.match(overview, /Market \$106\.65/);
-  assert.match(overview, /Warnings HIGH/);
-  assert.match(overview, /Holders 50/);
-  assert.match(overview, /Sources 3 \/ 5/);
+  assert.match(overview, /Price \/ USD \$106\.65/);
+  assert.match(overview, /Observed risk · HIGH/);
+  assert.match(overview, /Incomplete data coverage/);
   assert.match(contents(screen('ai')), /Evidence confidence Limited/);
   assert.doesNotMatch(contents(screen('ai')), /Missing or incomplete sources|Conflicting readings/);
   await new Promise(resolve => setImmediate(resolve));
@@ -573,10 +576,11 @@ test('complete report renders Solscan fixture and keeps other sections visible t
   assert.match(contents(screen('ai')), /Ownership integrity Not scored/);
   const holders = contents(screen('holders'));
   assert.match(holders, /Total supply 4,200 Solscan/);
-  assert.match(holders, /Mint authority Renounced/);
-  assert.match(holders, /Freeze authority Active Solscan/);
-  assert.match(holders, /Top 10 concentration 25% Solscan holder sample/);
-  assert.match(holders, /1 sampled · 50 reported holders.*Holders included in Top 10: 1/);
+  const risk = contents(screen('warnings'));
+  assert.match(risk, /Mint authority Renounced/);
+  assert.match(risk, /Freeze authority Active Solscan/);
+  assert.match(risk, /Top 10 concentration 25% Solscan holder sample/);
+  assert.match(risk, /1 sampled · 50 reported holders.*Holders included in Top 10: 1/);
   assert.match(holders, new RegExp(address + '\\s+1,050 25%'));
 
   await current.context.loadReport();
@@ -585,9 +589,10 @@ test('complete report renders Solscan fixture and keeps other sections visible t
   assert.equal(current.elements['market-unavailable'].hidden, false);
   assert.equal(current.elements['empty-market'].hidden, true);
   assert.equal(current.elements['report-state-badge'].dataset.state, 'partial');
-  assert.match(contents(screen('intelligence')), /Market No data.*Warnings HIGH.*Holders 52/);
-  assert.match(contents(screen('holders')), /Total supply 5,000 Security aggregation.*Top 10 concentration 23%/);
-  assert.match(contents(screen('holders')), /Freeze authority No data/);
+  assert.match(contents(screen('intelligence')), /Price \/ USD No data.*Observed risk · HIGH/);
+  assert.match(contents(screen('holders')), /Total supply 5,000 Security aggregation/);
+  assert.match(contents(screen('warnings')), /Reported holder count 52.*Top 10 concentration 23%/);
+  assert.match(contents(screen('warnings')), /Freeze authority No data/);
   assert.match(contents(screen('sources')), /DEX Screener \/ Timed out.*Solscan \/ Not configured/);
   assert.doesNotMatch(contents(screen('holders')), /4,200|1,050|25%/);
 });

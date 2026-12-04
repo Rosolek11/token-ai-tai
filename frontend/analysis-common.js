@@ -113,8 +113,8 @@ window.TokenAI = (() => {
     change.dataset.direction = amount === null || amount === 0 ? 'neutral' : amount > 0 ? 'up' : 'down';
     const time = report.querySelector('[data-market-value="updated_at"]');
     time.textContent = formatUpdatedAt(marketData.updated_at);
-    if (marketData.updated_at && !Number.isNaN(new Date(marketData.updated_at).getTime())) time.setAttribute('datetime', marketData.updated_at);
-    else time.removeAttribute('datetime');
+    if (time.textContent === 'No data') time.removeAttribute('datetime');
+    else time.setAttribute('datetime', marketData.updated_at);
     const sourceLink = report.querySelector('[data-market-source]');
     let sourceUrl = `https://dexscreener.com/solana/${encodeURIComponent(address)}`;
     if (typeof marketData.source_url === 'string') {
@@ -123,7 +123,6 @@ window.TokenAI = (() => {
     }
     sourceLink.href = sourceUrl;
     sourceLink.textContent = 'Verify on DEX Screener ↗';
-    const marketSource = marketData.source || 'dexscreener';
     report.querySelectorAll?.('.market-metric').forEach(card => {
       const value = card.querySelector('dd');
       if (!value) return;
@@ -131,7 +130,7 @@ window.TokenAI = (() => {
       if (!meta && typeof document.createElement === 'function') {
         meta = document.createElement('small'); meta.dataset.metricProvenance = 'true'; card.append(meta);
       }
-      if (meta) meta.textContent = `${marketSource.toUpperCase()} · Retrieved ${formatUpdatedAt(marketData.updated_at)}`;
+      if (meta) meta.textContent = 'DEX Screener';
     });
     updateSecurityReport(result, address);
   }

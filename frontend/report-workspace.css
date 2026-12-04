@@ -191,8 +191,6 @@
   .holder-sample code { font-size: 11px; }
 }
 @media(min-width:761px){
-  .workspace-ready #report-app>.site-header{height:70px;min-height:70px;padding-block:8px}
-  .workspace-ready .brand-logo{width:46px;height:46px}
   .workspace-ready .report-shell{height:calc(100dvh - 70px);min-height:650px;display:flex;flex-direction:column;padding-block:16px}
   .workspace-ready .report-breadcrumb{margin-bottom:16px}
   .workspace-ready .report-identity{margin-block:0 8px;padding:0;gap:18px}

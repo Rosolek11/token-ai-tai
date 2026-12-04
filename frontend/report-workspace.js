@@ -157,18 +157,29 @@
     if (text !== undefined) el.textContent = text;
     return el;
   };
-  const views = [ ['intelligence','Overview','00'], ['metrics','All signals','01'], ['market','Market','01'], ['warnings','Warnings','02'], ['ai','AI summary','03'], ['contract','Contract','04'],
-    ['holders','Holders','05'], ['liquidity','Liquidity','06'], ['activity','Activity','07'], ['audit','Audit scores','08'], ['sources','Sources','09'], ['map','Bubble map','10'], ['local','Local engine','11'] ];
-  views.forEach((view,index) => { view[2] = String(index+1).padStart(2,'0'); });
+  const views = [['intelligence','Overview'], ['market','Market & activity'], ['warnings','Risk & holders'], ['sources','Sources']];
+  const grouped = {
+    ai: ['intelligence','AI summary'],
+    metrics: ['intelligence','All signals'],
+    activity: ['market','Activity'],
+    liquidity: ['market','Liquidity'],
+    holders: ['warnings','Holders'],
+    contract: ['warnings','Contract'],
+    audit: ['warnings','Audit scores'],
+    map: ['warnings','Bubble map'],
+    local: ['warnings','Local engine'],
+  };
   const nav = create('div','workspace-nav'); nav.setAttribute('role','tablist'); nav.setAttribute('aria-label','Report screens');
   const panes = {};
   const market = doc.getElementById('market-report');
   market.classList.add('workspace-pane'); panes.market = market;
   const grids = [...security.querySelectorAll('.security-metrics-grid')];
   const headings = [...security.querySelectorAll('.security-subheading')];
-  views.filter(([key]) => key !== 'market').forEach(([key,label]) => {
+  const sections = [...views, ...Object.entries(grouped).map(([key,[,label]]) => [key,label])];
+  sections.filter(([key]) => key !== 'market').forEach(([key,label]) => {
     const pane = create('section','workspace-pane');
-    pane.append(create('p','section-kicker','TOKEN INTELLIGENCE / '+key.toUpperCase()),create('h2','workspace-title',label));
+    pane.id = 'screen-'+key;
+    if (!grouped[key]) pane.append(create('h2','workspace-title',label));
     security.append(pane); panes[key] = pane;
   });
   const summary = create('div','warning-summary');
@@ -181,11 +192,20 @@
   const filters = create('div','warning-filters'); filters.setAttribute('role','group'); filters.setAttribute('aria-label','Filter observations');
   const list = doc.getElementById('security-flags-list'); list.setAttribute('aria-live','polite');
   const count = create('p','warning-count'); count.setAttribute('role','status');
-  panes.warnings.append(filters,count,list);
   if (grids[0]) panes.audit.append(grids[0]);
   panes.audit.append(create('p','coverage-note','Scores are provider observations, not an AI assessment. A high safety score does not certify a token as safe. Missing checks remain unknown.'));
+  function moveMetric(grid, key, destination) {
+    const row = grid?.querySelector(`[data-security-value="${key}"]`)?.parentElement;
+    if (row) destination.append(row);
+  }
+  const riskMetrics = create('dl','market-metrics security-metrics-grid');
+  moveMetric(grids[0], 'is_honeypot', riskMetrics);
+  moveMetric(grids[2], 'creator_balance_pct', riskMetrics);
+  moveMetric(grids[3], 'lp_locked_pct', riskMetrics);
+  panes.warnings.append(riskMetrics);
   if (grids[1]) panes.contract.append(grids[1]);
   const holderFacts = create('dl','holder-facts');
+  const holderDetails = create('dl','holder-facts');
   const onchainNote = create('p','coverage-note holder-method');
   const holderListTitle = create('h3','holder-list-title','Ranked holder sample');
   const sampleTable = create('table','holder-sample');
@@ -200,7 +220,8 @@
   const sampleList = create('tbody');
   sampleTable.append(sampleHead,sampleList);
   const holdersList = doc.getElementById('top-holders-list');
-  panes.holders.append(holderFacts,onchainNote,holderListTitle,sampleTable);
+  panes.warnings.append(holderFacts,onchainNote,filters,count,list);
+  panes.holders.append(holderDetails,holderListTitle,sampleTable);
   if (holdersList) panes.holders.append(holdersList);
   if (grids[2]) {
     ['holder_count','top_10_holders_pct'].forEach(key => {
@@ -224,21 +245,47 @@
   panes.sources.append(reportSources);
   const badges = doc.getElementById('security-source-badges'); if (badges) panes.sources.append(badges);
   const sourceNotes = create('ul','source-notes'); panes.sources.append(sourceNotes);
-  const context = doc.querySelector('.report-context'); if (context) panes.sources.append(context);
+  const context = doc.querySelector('.report-context');
+  if (context) {
+    const sourceDetails = create('details','report-disclosure');
+    sourceDetails.append(create('summary',null,'Report context'),context);
+    panes.sources.append(sourceDetails);
+  }
   // Retain compatibility with the existing shared data renderer without displaying its long layout.
   [...security.children].filter(el => !el.classList.contains('workspace-pane')).forEach(el => el.hidden = true);
   headings.forEach(el => el.hidden = true);
   doc.getElementById('report-stage').before(nav);
   doc.body.classList.add('workspace-ready');
-  let selected = 'warnings'; let initialized = false; let filter = 'all'; let model = warningModel(null); let pending = true;
+  const disclosures = {};
+  function placeSection(key, expanded = false) {
+    const [parent,label] = grouped[key];
+    panes[key].className = 'report-subsection';
+    if (expanded) {
+      panes[key].prepend(create('h2','workspace-title',label));
+      panes[parent].append(panes[key]);
+    } else {
+      const details = create('details','report-disclosure');
+      details.append(create('summary',null,label),panes[key]);
+      panes[parent].append(details);
+      disclosures[key] = details;
+    }
+  }
+  placeSection('ai', true);
+  placeSection('activity', true);
+  placeSection('liquidity');
+  for (const key of ['holders','contract','audit','map','local']) placeSection(key);
+  let selected = 'intelligence'; let initialized = false; let filter = 'all'; let model = warningModel(null); let pending = true;
   const buttons = [];
   function select(key, focus = false) {
-    if (!panes[key]) key = 'intelligence';
+    const section = key;
+    if (Object.hasOwn(grouped,key)) key = grouped[key][0];
+    if (!views.some(([id]) => id === key)) key = 'intelligence';
+    if (Object.hasOwn(disclosures,section)) disclosures[section].open = true;
     const previous = selected;
     const commit = () => {
       selected = key;
       doc.body.dataset.view = key;
-      doc.body.style.setProperty('--chapter', '"'+views.find((view)=>view[0]===key)[2]+'"');
+      doc.body.style.setProperty('--chapter', '"'+String(views.findIndex(([id]) => id === key)+1).padStart(2,'0')+'"');
       content.scrollTop = 0;
       const panelLabel = doc.querySelector('.report-panel__bar > span:first-child');
       if (panelLabel) panelLabel.textContent = 'TAI / '+views.find(([id]) => id === key)[1].toUpperCase();
@@ -250,16 +297,16 @@
       root.history.replaceState(null,'','#'+key);
     };
     if (focus) buttons[views.findIndex(view=>view[0]===key)]?.focus();
-    if (initialized && root.ScreenMotion) {
+    if (initialized && root.ScreenMotion && previous !== key) {
       const direction = views.findIndex(view=>view[0]===key) >= views.findIndex(view=>view[0]===previous) ? 1 : -1;
       root.ScreenMotion.transition(panes[previous],panes[key],commit,direction);
     } else commit();
     initialized = true;
   }
-  views.forEach(([key,label,number], i) => {
+  views.forEach(([key,label], i) => {
     const button = create('button','workspace-tab'); button.type = 'button'; button.id = 'tab-'+key;
     button.setAttribute('role','tab'); button.setAttribute('aria-controls','screen-'+key);
-    button.append(create('span',null,number),create('strong',null,label),create('i',null,'↗'));
+    button.append(create('strong',null,label));
     panes[key].id = key === 'market' ? 'market-report' : 'screen-'+key;
     button.setAttribute('aria-controls',panes[key].id); panes[key].setAttribute('role','tabpanel');
     panes[key].setAttribute('aria-labelledby',button.id); panes[key].tabIndex = 0;
@@ -327,19 +374,27 @@
       description: notes.join(' · ') || 'Provider status',
     });
   }
-  const overview = create('div','report-overview');
-  const overviewSections = [['market','Market'],['warnings','Warnings'],['holders','Holders'],['sources','Sources']];
-  const overviewValues = overviewSections.map(([key,label]) => {
-    const button = create('button','report-overview-link');
-    button.type = 'button';
-    const value = create('strong');
-    const detail = create('small');
-    button.append(create('span',null,label),value,detail);
-    button.addEventListener('click',() => select(key,true));
-    overview.append(button);
-    return {value,detail};
+  const overview = create('dl','market-metrics report-overview');
+  const overviewMeta = create('p','market-snapshot-meta');
+  overviewMeta.id = 'overview-market-time';
+  const overviewTime = create('time');
+  overviewMeta.append(create('span',null,'DEX Screener'),create('span',null,'·'),
+    create('span',null,'Retrieved'),overviewTime);
+  overview.setAttribute('aria-describedby',overviewMeta.id);
+  const overviewValues = ['Price / USD','24h price change','Liquidity','24h volume'].map(label => {
+    const metric = create('div','market-metric');
+    const value = create('dd',null,'No data');
+    metric.append(create('dt',null,label),value);
+    overview.append(metric);
+    return value;
   });
-  panes.intelligence.append(overview);
+  const overviewRisk = create('p','overview-risk');
+  const overviewFlags = create('ul','overview-flags');
+  const overviewCoverage = create('p','coverage-note');
+  const overviewSection = create('div','overview-readings');
+  overviewSection.append(overviewMeta,overview,overviewRisk,overviewFlags,overviewCoverage);
+  panes.intelligence.append(overviewSection);
+  placeSection('metrics');
   const formatAmount = new Intl.NumberFormat('en-US',{maximumSignificantDigits: 12});
   const formatShare = new Intl.NumberFormat('en-US',{maximumFractionDigits: 4});
   function holderValue(value, suffix = '') {
@@ -348,19 +403,22 @@
     return (suffix === '%' ? formatShare : formatAmount).format(value) + suffix;
   }
   function renderHolders(holders) {
-    holderFacts.replaceChildren(...[
-      ['Total supply',holders.supply,''],
-      ['Reported holder count',holders.count,''],
-      ['Top 10 concentration',holders.top10,'%'],
-      ['Mint authority',holders.mint,''],
-      ['Freeze authority',holders.freeze,''],
-      ['Token decimals',holders.decimals,''],
-    ].map(([label,reading,suffix]) => {
+    function fact([label,reading,suffix = '']) {
       const item = create('div','holder-fact');
       item.append(create('dt',null,label),create('dd',null,holderValue(reading.value,suffix)));
       if (reading.source) item.append(create('small',null,reading.source));
       return item;
-    }));
+    }
+    holderFacts.replaceChildren(...[
+      ['Reported holder count',holders.count],
+      ['Top 10 concentration',holders.top10,'%'],
+      ['Mint authority',holders.mint],
+      ['Freeze authority',holders.freeze],
+    ].map(fact));
+    holderDetails.replaceChildren(...[
+      ['Total supply',holders.supply],
+      ['Token decimals',holders.decimals],
+    ].map(fact));
     const mode = holders.sampleBasis === 'total_supply' ? 'Share of total token supply.' :
       holders.sampleBasis === 'provider_percentage' ? 'Uses percentages reported by Solscan.' : '';
     if (pending) onchainNote.textContent = 'Checking on-chain coverage…';
@@ -385,24 +443,60 @@
     }));
     if (holdersList) holdersList.hidden = !!holders.rows.length || !holders.fallbackRows;
   }
-  function renderOverview(result, holders) {
+  function renderOverview(result) {
     const market = result?.market_data;
-    const sourceStates = [market, result?.onchain_data, ...providers.filter(key => key !== 'dexscreener').map(key => model.sources[key])];
-    const responding = sourceStates.filter(source => ['ok','no_data','partial'].includes(source?.status)).length;
+    overviewMeta.hidden = pending;
+    overviewTime.textContent = root.TokenAI.formatUpdatedAt(market?.updated_at);
+    if (overviewTime.textContent === 'No data') overviewTime.removeAttribute('datetime');
+    else overviewTime.setAttribute('datetime', market.updated_at);
     const readings = [
-      [root.TokenAI.formatUsd(market?.price_usd), market?.status === 'no_data' ? 'No trading pairs' : 'Price / USD'],
-      [model.level.toUpperCase(), 'Observed risk'],
-      [holderValue(holders.count.value), 'Reported holder count'],
-      [`${responding} / ${sourceStates.length}`, 'Report feeds responded'],
+      root.TokenAI.formatUsd(market?.price_usd),
+      root.TokenAI.formatPercent(market?.price_change_24h_percent),
+      root.TokenAI.formatUsd(market?.liquidity_usd),
+      root.TokenAI.formatUsd(market?.volume_24h_usd),
     ];
-    overviewValues.forEach(({value,detail},index) => {
-      value.textContent = pending ? '—' : readings[index][0];
-      detail.textContent = readings[index][1];
-    });
+    overviewValues.forEach((value,index) => { value.textContent = pending ? '—' : readings[index]; });
+    overviewRisk.textContent = `Observed risk · ${model.level.toUpperCase()}`;
+    overviewFlags.replaceChildren(...model.flags.filter(flag => weights[flag.severity] >= weights.warn)
+      .slice(0,3).map(flag => create('li',null,flag.title || 'Provider observation')));
+    const issues = [['dexscreener',market],['solscan',result?.onchain_data],
+      ...providers.filter(key => key !== 'dexscreener').map(key => [key,model.sources[key]])]
+      .filter(([,data]) => data?.status !== 'ok');
+    overviewCoverage.replaceChildren();
+    overviewCoverage.hidden = pending || !issues.length;
+    if (!overviewCoverage.hidden) {
+      const link = create('a',null,'View source status ↗');
+      link.href = '#sources';
+      overviewCoverage.append(create('span',null,`Incomplete data coverage · ${issues.map(([key]) => sourceNames[key]).join(', ')} · `),link);
+    }
   }
-  const activityNote = create('p','coverage-note'); panes.activity.prepend(activityNote);
-  const activitySourceLinks = create('p','coverage-note'); panes.activity.append(activitySourceLinks);
-  const activityTable = create('div','activity-windows'); panes.activity.append(activityTable);
+  const activityNote = create('p','coverage-note');
+  const activitySourceLinks = create('p','coverage-note');
+  const activityWindow = create('select');
+  for (const window of ['24h','6h','1h','5m']) {
+    const option = create('option',null,window); option.value = window; activityWindow.append(option);
+  }
+  const windowLabel = create('label','activity-period','Time window');
+  windowLabel.append(activityWindow);
+  const activityTable = create('table','activity-windows activity-table');
+  const activityHead = create('thead');
+  const activityHeader = create('tr');
+  for (const label of ['Time window','Buys','Sells','Volume / USD']) {
+    const heading = create('th',null,label); heading.scope = 'col'; activityHeader.append(heading);
+  }
+  const activityBody = create('tbody');
+  activityHead.append(activityHeader); activityTable.append(activityHead,activityBody);
+  panes.activity.append(windowLabel,activityTable,activityNote,activitySourceLinks);
+  let activityRows = [];
+  function showActivityWindow() {
+    const reading = activityRows.find(row => row.window === (activityWindow.value || '24h'));
+    if (!reading) return;
+    const row = create('tr');
+    const window = create('th',null,reading.window); window.scope = 'row';
+    row.append(window,...[reading.buys,reading.sells,reading.volume].map(value => create('td',null,value)));
+    activityBody.replaceChildren(row);
+  }
+  activityWindow.addEventListener('change',showActivityWindow);
   const aiPanel = create('section','ai-summary'); aiPanel.setAttribute('aria-live','polite');
   const copilotPanel = create('div','copilot-account'); copilotPanel.hidden = true;
   const confidencePanel = create('div','ai-confidence');
@@ -422,13 +516,17 @@
     onchain_consistency:'On-chain consistency',evidence_quality:'Evidence quality',
   };
   const aiText = create('p','ai-summary-text','AI analysis is loading…'); aiText.id = 'ai-summary-text';
+  const aiFullText = create('p');
+  const aiFull = create('details','ai-disclosure');
+  aiFull.append(create('summary',null,'Full AI summary'),aiFullText);
+  aiFull.hidden = true;
   const aiReasons = create('ul','ai-reasons'); aiReasons.id = 'ai-reasons';
   const aiCitations = create('ul','ai-citations'); aiCitations.id = 'ai-citations';
   const aiEvidence = create('details','ai-disclosure');
   aiEvidence.append(create('summary',null,'Available report facts'),create('h3',null,'Provider observations'),aiReasons,aiCitations);
-  aiPanel.append(copilotPanel, confidencePanel, aiRating, aiText, aiMetrics, aiEvidence,
-    create('p','coverage-note','Informational only. This is not investment advice.'));
   panes.ai.append(aiPanel);
+  aiPanel.append(copilotPanel, aiRating, aiText, aiFull, confidencePanel, aiEvidence, aiMetrics,
+    create('p','coverage-note','Informational only. This is not investment advice.'));
   function renderActivity(result, loading) {
     const activity = result?.security_data?.market_activity || {};
     const sourceInfo = result?.security_data?.sources?.dexscreener || {};
@@ -441,12 +539,8 @@
     const dexLink = create('a',null,'Verify DEX Screener ↗'); dexLink.href = `https://dexscreener.com/solana/${tokenAddress}`; dexLink.target = '_blank'; dexLink.rel = 'noopener noreferrer';
     const gmgnLink = create('a',null,'Verify GMGN ↗'); gmgnLink.href = `https://gmgn.ai/sol/token/${tokenAddress}`; gmgnLink.target = '_blank'; gmgnLink.rel = 'noopener noreferrer';
     activitySourceLinks.append(dexLink,create('span',null,' · '),gmgnLink);
-    const rows = activityWindowRows(activity, value => root.TokenAI.formatUsd(value)).map(item => {
-      const row = create('div','activity-window');
-      row.append(create('strong',null,item.window),create('span',null,`${item.buys} buys`),create('span',null,`${item.sells} sells`),create('span',null,`${item.volume} volume`));
-      return row;
-    });
-    activityTable.replaceChildren(...rows);
+    activityRows = activityWindowRows(activity, value => root.TokenAI.formatUsd(value));
+    showActivityWindow();
   }
   function safeSourceUrl(value) { try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; } }
   function renderUncertainty(evidence, loading) {
@@ -489,8 +583,13 @@
       })[response?.reason] ||
       ({no_data:'AI analysis has no usable input facts.',timeout:'AI analysis timed out.',not_configured:'AI analysis is not configured.'})[response?.status] ||
       'AI analysis is currently unavailable.');
-    aiText.textContent = loading ? response?.message || 'AI analysis is loading…' : summary?.analysis ||
+    const text = loading ? response?.message || 'AI analysis is loading…' : summary?.analysis ||
       (response?.status === 'copilot_idle' && !response.reason ? '' : `${failure} Available facts are shown below.`);
+    const hasFullText = Boolean(summary && text.length > 420);
+    aiText.textContent = hasFullText ? text.slice(0,420).replace(/\s+\S*$/,'')+'…' : text;
+    if (aiFullText.textContent !== (hasFullText ? text : '')) aiFull.open = false;
+    aiFullText.textContent = hasFullText ? text : '';
+    aiFull.hidden = !hasFullText;
     aiText.hidden = !aiText.textContent;
     const metrics = summary && Array.isArray(response.metrics) ? response.metrics : [];
     const rows = metrics.filter(metric => metric && Object.hasOwn(metricLabels,metric.key)).map(metric => {
@@ -546,7 +645,7 @@
     root.TokenLens?.render(result, loading, saved);
     const holders = holderModel(result);
     renderHolders(holders);
-    renderOverview(result,holders);
+    renderOverview(result);
     reportSources.replaceChildren(
       sourceRow('dexscreener',result?.market_data,'Market snapshot'),
       sourceRow('solscan',result?.onchain_data,'Supply and holder sample')

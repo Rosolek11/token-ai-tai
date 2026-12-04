@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/styles.css" />
-    <link rel="stylesheet" href="/assets/token.css" />
+    <link rel="stylesheet" href="/assets/token.css?v=history-ui" />
     <link rel="stylesheet" href="/assets/report-intro.css" />
     <script src="/assets/translations.js" defer></script>
     <script src="/assets/i18n.js" defer></script>
@@ -29,24 +29,27 @@
           <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
           <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
         </a>
-        <a class="header-link" href="/analysis"><span aria-hidden="true">←</span> New analysis</a>
+        <a class="header-link" href="/"><span aria-hidden="true">←</span> Back to overview</a>
       </header>
       <main class="analysis-main section-wrap">
         <section class="analysis-card history-card" aria-labelledby="analysis-title">
-          <h1 id="analysis-title">Report history<span>.</span></h1>
-          <p class="analysis-intro">Open a previous token or wallet report saved in this browser.</p>
+          <div class="history-heading">
+            <div>
+              <h1 id="analysis-title">Report history<span>.</span></h1>
+              <p class="analysis-intro">Open a previous token or wallet report saved in this browser.</p>
+            </div>
+            <a class="button button--primary history-new-analysis" href="/analysis"><span>New analysis</span><span class="button-arrow" aria-hidden="true">↗</span></a>
+          </div>
           <ol id="report-history-list" class="history-list" aria-label="Previous reports" hidden></ol>
           <div id="report-history-empty" class="history-empty" hidden>
             <h2>No reports yet</h2>
             <p>Start a token or wallet analysis to see it here.</p>
-            <a class="analysis-back" href="/analysis">Start an analysis ↗</a>
           </div>
           <nav id="history-pagination" class="history-pagination" aria-label="Report history pages" hidden>
-            <button type="button" class="example-address" id="history-prev">Previous page</button>
+            <button type="button" id="history-prev"><span aria-hidden="true">←</span> <span>Previous page</span></button>
             <span id="history-page" role="status" aria-live="polite"></span>
-            <button type="button" class="example-address" id="history-next">Next page</button>
+            <button type="button" id="history-next"><span>Next page</span> <span aria-hidden="true">→</span></button>
           </nav>
-          <a class="analysis-back" href="/analysis">← New analysis</a>
         </section>
       </main>
     </div>
