@@ -44,18 +44,23 @@ for (const provider of ['Phantom', 'Trust Wallet']) {
         },
       }));
     }, {provider, address});
-    await page.goto('/analysis');
+    await page.goto('/');
+    await page.locator('.hero-actions').getByRole('link', {name:'Start an analysis'}).click();
     await expect(page).toHaveURL(/\/access\?next=%2Fanalysis$/);
+    await expect(page.locator('#report-intro')).toBeVisible();
+    await expect(page.locator('#wallet-dialog')).toBeHidden();
     await expect(page.locator('#wallet-plans tr')).toHaveCount(5);
     await expect(page.locator('#wallet-plans tr').last()).toContainText('$300');
     const popup = page.getByRole('dialog', {name:'Wallet sign-in required'});
     await expect(popup).toBeVisible();
+    await expect(page.locator('#report-intro')).toBeHidden();
     await expect(popup.getByText('No XYZ tokens required.')).toBeVisible();
     await expect(popup.getByRole('button')).toHaveCount(1);
     await expect(popup.getByRole('button', {name:provider, exact:true})).toHaveCount(0);
     await popup.getByRole('button', {name:'Connect via wallet'}).click();
     await expect(page).toHaveURL(/\/analysis$/);
     await expect(page.locator('#analysis-form')).toBeVisible();
+    await expect(page.locator('#report-intro')).toBeHidden();
     await page.getByRole('link', {name:/Wallet access/}).click();
     await expect(page.locator('#wallet-access-status')).toHaveText(address);
     await page.getByRole('button', {name:'Disconnect wallet'}).click();

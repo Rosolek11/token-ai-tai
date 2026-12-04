@@ -36,6 +36,8 @@ def test_analysis_page_serves_address_form() -> None:
     assert 'required minlength="32" maxlength="44"' in response.text
     assert "/assets/analysis-common.js" in response.text
     assert "/assets/analysis.js" in response.text
+    assert 'id="report-intro"' in response.text
+    assert "/assets/report-intro.js?v=" in response.text
 
 
 def test_token_report_supports_direct_visits_and_reload() -> None:
@@ -65,7 +67,13 @@ def test_wallet_and_history_pages_have_direct_navigation() -> None:
     history = client.get("/history")
     assert history.status_code == 200
     assert 'id="report-history-list"' in history.text
+    assert 'id="report-intro"' in history.text
     assert 'href="/analysis"' in history.text
+
+
+def test_wallet_access_only_plays_intro_when_entering_the_tool() -> None:
+    assert 'id="report-intro"' not in client.get("/access").text
+    assert 'id="report-intro"' in client.get("/access", params={"next": "/analysis"}).text
 
 
 def test_frontend_assets_are_available() -> None:

@@ -141,7 +141,9 @@
       const signature = await sign(new TextEncoder().encode(message));
       if (!(signature instanceof Uint8Array) || signature.length !== 64) throw new Error('The wallet returned an invalid signature.');
       await post('/verify', {address, nonce, signature:btoa(String.fromCharCode(...signature))});
-      location.assign(destination());
+      const target = destination();
+      window.ReportIntro?.continueAt(target);
+      location.assign(target);
     } catch (error) {
       notify(error.code === 4001 ? 'The wallet request was cancelled.' : error.message || 'Wallet sign-in failed. Try again.', true);
     } finally { busy = false; draw(); }
@@ -158,6 +160,7 @@
   window.addEventListener('load', draw);
   window.addEventListener('focus', draw);
   continueLink.href = destination();
+  continueLink.addEventListener('click', () => window.ReportIntro?.continueAt(destination()));
   document.getElementById('wallet-logout').addEventListener('click', async () => {
     try {
       const response = await fetch(api + '/logout', {method:'POST'});
@@ -182,7 +185,10 @@
         walletAddress.textContent = session.address;
         status.replaceChildren(walletAddress);
       } else notify(session.required ? '' : 'Analysis is available.');
-      if (session.required && !session.address) showSignIn();
+      if (session.required && !session.address) {
+        await window.ReportIntro?.whenFinished();
+        showSignIn();
+      }
       else draw();
     } catch { notify('Could not check wallet access. Reload the page to try again.', true); }
   }

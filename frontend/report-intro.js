@@ -2,7 +2,10 @@
 window.ReportIntro = (() => {
   const intro = document.getElementById('report-intro');
   const app = document.getElementById('report-app');
+  const continuationKey = 'tai-intro-continuation';
   let timer;
+  let resolve;
+  let completion = Promise.resolve();
   function finish() {
     window.clearTimeout(timer);
     if (!intro || !app) return;
@@ -10,10 +13,13 @@ window.ReportIntro = (() => {
     intro.classList.remove('is-running');
     app.removeAttribute('inert');
     document.body.classList.remove('intro-active');
+    resolve?.();
+    resolve = null;
   }
   function start() {
     if (!intro || !app) return;
     window.clearTimeout(timer);
+    if (!resolve) completion = new Promise(done => { resolve = done; });
     let address = '';
     try { address = decodeURIComponent(window.location.pathname.split('/')[2] || ''); }
     catch { /* The report handles invalid addresses after the introduction. */ }
@@ -28,7 +34,24 @@ window.ReportIntro = (() => {
     timer = window.setTimeout(finish, 3000);
   }
   window.addEventListener('pagehide', finish);
-  window.addEventListener('pageshow', event => { if (event.persisted) start(); });
-  return { start, finish };
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && !document.getElementById('wallet-dialog')?.open) start();
+  });
+  function continueAt(path) {
+    if (!intro) return;
+    try { window.sessionStorage.setItem(continuationKey, path.split('#', 1)[0]); } catch { /* Storage is optional. */ }
+  }
+  function enter() {
+    try {
+      const location = window.location;
+      if (window.sessionStorage.getItem(continuationKey) === location.pathname + (location.search || '')) {
+        window.sessionStorage.removeItem(continuationKey);
+        finish();
+        return;
+      }
+    } catch { /* Run the introduction when storage is unavailable. */ }
+    start();
+  }
+  return { start, finish, enter, continueAt, whenFinished: () => completion };
 })();
-window.ReportIntro.start();
+window.ReportIntro.enter();

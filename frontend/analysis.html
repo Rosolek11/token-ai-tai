@@ -12,47 +12,52 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Oxanium:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="stylesheet" href="/assets/token.css" />
+    <link rel="stylesheet" href="/assets/report-intro.css" />
     <script src="/assets/translations.js" defer></script>
     <script src="/assets/i18n.js" defer></script>
     <script src="/assets/analysis-common.js" defer></script>
+    <script src="/assets/report-intro.js" defer></script>
     <script src="/assets/analysis.js" defer></script>
   </head>
   <body class="analysis-page">
-    <div class="ambient-grid" aria-hidden="true"></div>
-    <div class="ambient-glow ambient-glow--right" aria-hidden="true"></div>
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Token AI — home">
-        <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
-        <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
-      </a>
-      <a class="header-link" href="/"><span aria-hidden="true">←</span> Back to overview</a>
-    </header>
-    <main class="analysis-main section-wrap">
-      <section class="analysis-card" aria-labelledby="analysis-title">
-        <p class="section-kicker">01 / NEW ANALYSIS</p>
-        <h1 id="analysis-title">Start with an address<span>.</span></h1>
-        <p class="analysis-intro">Choose what you want to explore, then enter a public Solana address.</p>
-        <form id="analysis-form" novalidate>
-          <fieldset class="analysis-type">
-            <legend class="panel-label">ANALYSIS TYPE</legend>
-            <label class="analysis-choice"><input type="radio" name="subject-type" value="token" checked /><span class="analysis-choice__icon" aria-hidden="true">◈</span><span><strong>Token</strong><small>Contract address</small></span></label>
-            <label class="analysis-choice"><input type="radio" name="subject-type" value="wallet" /><span class="analysis-choice__icon" aria-hidden="true">⌘</span><span><strong>Wallet</strong><small>Public address</small></span></label>
-          </fieldset>
-          <p id="analysis-scope" class="analysis-scope">Review market conditions, liquidity and token risk.</p>
-          <label class="analysis-label" for="address">SOLANA ADDRESS</label>
-          <input id="address" name="address" class="analysis-input" type="text" required minlength="32" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a token or wallet address" aria-describedby="address-hint analysis-message" />
-          <p id="address-hint" class="analysis-hint">Use a valid Solana Base58 address (32–44 characters).</p>
-          <button id="use-example" class="example-address" type="button">Try an example <span id="example-label">Wrapped SOL ↗</span></button>
-          <button id="analysis-submit" class="button button--primary analysis-submit" type="submit"><span>Analyze address</span><span class="button-arrow" aria-hidden="true">↗</span></button>
-          <p id="analysis-message" class="analysis-message" role="status" aria-live="polite"></p>
-        </form>
-        <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
-        <nav class="analysis-links" aria-label="Report navigation">
-          <a class="analysis-back" href="/">← Back to Token AI</a>
-          <a class="analysis-back" href="/history">Report history ↗</a>
-          <a class="analysis-back" href="/access">Wallet access ↗</a>
-        </nav>
-      </section>
-    </main>
+    <!-- report-intro -->
+    <div id="report-app" class="analysis-page">
+      <div class="ambient-grid" aria-hidden="true"></div>
+      <div class="ambient-glow ambient-glow--right" aria-hidden="true"></div>
+      <header class="site-header">
+        <a class="brand" href="/" aria-label="Token AI — home">
+          <img class="brand-logo" src="/assets/logo.png" alt="" width="64" height="64" />
+          <span class="brand-name">TOKEN<span>AI</span><small>INTELLIGENCE LAYER</small></span>
+        </a>
+        <a class="header-link" href="/"><span aria-hidden="true">←</span> Back to overview</a>
+      </header>
+      <main class="analysis-main section-wrap">
+        <section class="analysis-card" aria-labelledby="analysis-title">
+          <p class="section-kicker">01 / NEW ANALYSIS</p>
+          <h1 id="analysis-title">Start with an address<span>.</span></h1>
+          <p class="analysis-intro">Choose what you want to explore, then enter a public Solana address.</p>
+          <form id="analysis-form" novalidate>
+            <fieldset class="analysis-type">
+              <legend class="panel-label">ANALYSIS TYPE</legend>
+              <label class="analysis-choice"><input type="radio" name="subject-type" value="token" checked /><span class="analysis-choice__icon" aria-hidden="true">◈</span><span><strong>Token</strong><small>Contract address</small></span></label>
+              <label class="analysis-choice"><input type="radio" name="subject-type" value="wallet" /><span class="analysis-choice__icon" aria-hidden="true">⌘</span><span><strong>Wallet</strong><small>Public address</small></span></label>
+            </fieldset>
+            <p id="analysis-scope" class="analysis-scope">Review market conditions, liquidity and token risk.</p>
+            <label class="analysis-label" for="address">SOLANA ADDRESS</label>
+            <input id="address" name="address" class="analysis-input" type="text" required minlength="32" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a token or wallet address" aria-describedby="address-hint analysis-message" />
+            <p id="address-hint" class="analysis-hint">Use a valid Solana Base58 address (32–44 characters).</p>
+            <button id="use-example" class="example-address" type="button">Try an example <span id="example-label">Wrapped SOL ↗</span></button>
+            <button id="analysis-submit" class="button button--primary analysis-submit" type="submit"><span>Analyze address</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+            <p id="analysis-message" class="analysis-message" role="status" aria-live="polite"></p>
+          </form>
+          <p class="analysis-disclaimer">Reports are for research and do not constitute financial advice.</p>
+          <nav class="analysis-links" aria-label="Report navigation">
+            <a class="analysis-back" href="/">← Back to Token AI</a>
+            <a class="analysis-back" href="/history">Report history ↗</a>
+            <a class="analysis-back" href="/access">Wallet access ↗</a>
+          </nav>
+        </section>
+      </main>
+    </div>
   </body>
 </html>

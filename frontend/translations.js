@@ -13,6 +13,7 @@ Anyone can run analyses after signing in. You do not need to hold XYZ, and the p
 No XYZ tokens required.|Nie musisz posiadać tokenów XYZ.
 Wallet sign-in required|Wymagane logowanie portfelem
 Opening your report. A three-second introduction.|Otwieranie raportu. Trzysekundowe wprowadzenie.
+Opening Token AI. A three-second introduction.|Otwieranie Token AI. Trzysekundowe wprowadzenie.
 Sign a message with your Solana wallet to start an analysis.|Podpisz wiadomość portfelem Solana, aby rozpocząć analizę.
 Connect via wallet|Połącz portfel
 Choose your Solana wallet.|Wybierz swój portfel Solana.

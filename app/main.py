@@ -198,24 +198,32 @@ def client_config() -> dict[str, str]:
 @app.get("/", include_in_schema=False)
 def home() -> HTMLResponse:
     page = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
-    for name in ("styles.css", "translations.js", "i18n.js", "main.js"):
-        version = sha256((FRONTEND_DIR / name).read_bytes()).hexdigest()[:16]
-        page = page.replace(f'"/assets/{name}"', f'"/assets/{name}?v={version}"')
+    page = version_page_assets(page, ("styles.css", "translations.js", "i18n.js", "main.js"))
     return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
+def version_page_assets(page: str, names: tuple[str, ...]) -> str:
+    for name in names:
+        version = sha256((FRONTEND_DIR / name).read_bytes()).hexdigest()[:16]
+        page = page.replace(f'"/assets/{name}"', f'"/assets/{name}?v={version}"')
+    return page
+
+
 @app.get("/analysis", include_in_schema=False)
-def analysis_page() -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "analysis.html")
+def analysis_page() -> HTMLResponse:
+    return report_page("analysis.html")
 
 
 @app.get("/access", include_in_schema=False)
 def wallet_access_page(request: Request, next: str = "/analysis") -> Response:
     origin = app.state.settings.public_origin
     if app.state.settings.wallet_auth_required and request.url.netloc != urlsplit(origin).netloc:
-        return RedirectResponse(origin + "/access?" + urlencode({"next": next}), status_code=303,
+        query = "?" + urlencode({"next": next}) if "next" in request.query_params else ""
+        return RedirectResponse(origin + "/access" + query, status_code=303,
                                 headers=wallet_access.PRIVATE)
-    return FileResponse(FRONTEND_DIR / "access.html", headers=wallet_access.PRIVATE)
+    destination = next.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    show_intro = "next" in request.query_params and wallet_access.tool_page(destination)
+    return report_page("access.html", show_intro=show_intro, headers=wallet_access.PRIVATE)
 
 
 @app.get("/token/{address}", include_in_schema=False)
@@ -229,15 +237,17 @@ def wallet_report_page(address: str) -> HTMLResponse:
     return report_page("wallet.html")
 
 
-def report_page(filename: str) -> HTMLResponse:
+def report_page(filename: str, *, show_intro: bool = True, headers: dict | None = None) -> HTMLResponse:
     page = (FRONTEND_DIR / filename).read_text(encoding="utf-8")
-    intro = (FRONTEND_DIR / "report-intro.html").read_text(encoding="utf-8")
-    return HTMLResponse(page.replace("<!-- report-intro -->", intro.strip(), 1))
+    intro = (FRONTEND_DIR / "report-intro.html").read_text(encoding="utf-8").strip() if show_intro else ""
+    page = page.replace("<!-- report-intro -->", intro, 1)
+    page = version_page_assets(page, ("styles.css", "translations.js", "report-intro.css", "report-intro.js", "access.js"))
+    return HTMLResponse(page, headers=headers or {"Cache-Control": "no-cache"})
 
 
 @app.get("/history", include_in_schema=False)
-def report_history_page() -> FileResponse:
-    return FileResponse(FRONTEND_DIR / "history.html")
+def report_history_page() -> HTMLResponse:
+    return report_page("history.html")
 
 
 @app.post("/analyses/wallet", response_model=WalletReportResponse, status_code=201)
