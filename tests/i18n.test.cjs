@@ -38,6 +38,7 @@ test('every page loads dictionaries and controller before its view scripts', () 
   for (const file of ['index.html', 'analysis.html', 'token.html', 'wallet.html', 'history.html']) {
     const html = fs.readFileSync('frontend/'+file, 'utf8');
     assert(html.indexOf('/assets/translations.js') < html.indexOf('/assets/i18n.js'));
-    assert(html.includes('class="site-header"'));
+    const headerClasses = html.match(/<header\b[^>]*\bclass="([^"]*)"/)?.[1].split(/\s+/);
+    assert(headerClasses?.includes('site-header'), `${file} must provide the site header for the language switcher`);
   }
 });
