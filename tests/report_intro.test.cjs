@@ -68,15 +68,14 @@ test('leaving the page removes scroll and focus locks before browser caching', (
   assert.equal('inert' in current.elements['report-app'].attributes, false);
   assert.equal(current.pending(), 0);
 });
-test('returning to a cached report replays the full introduction', () => {
+test('returning to a cached report keeps the content available', () => {
   const current = intro();
   current.advance(3000);
   current.events.pagehide();
   current.events.pageshow({persisted:true});
-  current.advance(2999);
-  assert.equal(current.elements['report-intro'].hidden, false);
-  current.advance(1);
   assert.equal(current.elements['report-intro'].hidden, true);
+  assert.equal('inert' in current.elements['report-app'].attributes, false);
+  assert.equal(current.pending(), 0);
 });
 test('a normal pageshow event does not restart the introduction clock', () => {
   const current = intro();

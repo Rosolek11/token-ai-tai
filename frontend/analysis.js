@@ -2,6 +2,7 @@ const form = document.getElementById('analysis-form');
 const addressInput = document.getElementById('address');
 const submitButton = document.getElementById('analysis-submit');
 const message = document.getElementById('analysis-message');
+const pasteButton = document.getElementById('paste-address');
 
 function showMessage(text, state) {
   message.textContent = text;
@@ -31,6 +32,28 @@ addressInput.addEventListener('input', () => {
   addressInput.removeAttribute('aria-invalid');
   showMessage('', '');
 });
+pasteButton.addEventListener('click', async () => {
+  const previous = addressInput.value;
+  pasteButton.disabled = true;
+  try {
+    const clipboard = await navigator.clipboard.readText();
+    if (addressInput.value !== previous || submitButton.disabled) return;
+    const address = clipboard.trim();
+    if (TokenAI.isSolanaAddress(address)) {
+      addressInput.value = address;
+      addressInput.removeAttribute('aria-invalid');
+      showMessage('Address pasted.', 'success');
+    } else {
+      showMessage(address ? 'The clipboard does not contain a valid Solana address.' : 'The clipboard is empty.', 'error');
+    }
+    addressInput.focus();
+  } catch {
+    if (addressInput.value === previous && !submitButton.disabled) {
+      showMessage('Could not read the clipboard. Paste directly into the address field.', 'error');
+      addressInput.focus();
+    }
+  } finally { pasteButton.disabled = false; }
+});
 document.getElementById('use-example').addEventListener('click', () => {
   addressInput.value = isWalletMode() ? examples.wallet : examples.token;
   addressInput.removeAttribute('aria-invalid');
@@ -50,10 +73,10 @@ function isWalletMode() {
 function updateMode() {
   const wallet = isWalletMode();
   document.getElementById('analysis-scope').textContent = wallet
-    ? 'Inspect recent public transactions and their status. The report covers a recent sample.'
-    : 'Review market conditions, liquidity and token risk.';
+    ? 'Use a public wallet address to see a recent sample of its transactions.'
+    : 'Use a token contract address to check its market activity and risk.';
   document.getElementById('example-label').textContent = wallet ? 'Solana example ↗' : 'Wrapped SOL ↗';
-  addressInput.placeholder = wallet ? 'Paste a public wallet address' : 'Paste a token or wallet address';
+  addressInput.placeholder = wallet ? 'Paste a public wallet address' : 'Paste a Solana token address';
   addressInput.removeAttribute('aria-invalid');
   showMessage('', '');
   resetSubmit();

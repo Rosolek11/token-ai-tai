@@ -122,7 +122,7 @@ test('shows observed risk, validated AI scores and missing metrics from fixtures
   await page.locator('#tab-warnings').click();
   await expect(page.locator('.warning-dial strong')).toHaveText('HIGH');
   await expect(page.locator('#screen-warnings').getByText('Mint authority active', {exact:false})).toBeVisible();
-  await page.locator('#tab-ai').click();
+  await page.locator('#tab-intelligence').click();
   await expect(page.locator('#ai-rating')).toHaveText('AI score · 39/100');
   await expect(page.locator('#ai-summary-text')).toHaveText('The mint authority is still active.');
   await page.getByText('Scores by dimension', {exact:true}).click();
@@ -146,7 +146,7 @@ test('allows retry after an upstream report error and hides a rejected AI score'
   await expect(page.locator('#report-content')).toBeHidden();
   await page.locator('#retry-analysis').click();
   await expectMarket(page, '$106.65');
-  await page.locator('#tab-ai').click();
+  await page.locator('#tab-intelligence').click();
   await expect(page.locator('#ai-summary-text')).toContainText('The AI cited data outside this report');
   await expect(page.locator('#ai-rating')).toBeHidden();
   expect(requests).toBe(2);

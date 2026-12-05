@@ -135,10 +135,8 @@ function renderLastUpdated(stale = false) {
   }
 }
 
-function renderReport(result, saved = false) {
+function renderReport(result, { saved = false, refreshed = false } = {}) {
   const market = result.market_data;
-  lastSuccessfulReport = result;
-  lastSuccessfulAt = reportTimestamp(result);
   TokenAI.updateMarketReport(result, reportAddress);
   window.ReportWorkspace?.render(result, false, saved);
   const unavailable = market.status === 'unavailable';
@@ -150,9 +148,20 @@ function renderReport(result, saved = false) {
   const token = primary?.base_token;
   document.getElementById('report-token-name').textContent = token?.symbol ? `${token.symbol} / Market snapshot` : 'Token market data';
   document.getElementById('pair-summary').textContent = unavailable ? TokenAI.sourceIssue(market).message : empty ? 'No market pair is available for this address.' : primary ? `${market.pairs.length} pair${market.pairs.length === 1 ? '' : 's'} found · selected ${primary.dex_id || 'DEX'} pair by highest known liquidity.` : 'No base-token pair available. Source pairs are quote-token pairs, so summary metrics are unavailable.';
-  if (unavailable) setReportState('partial', 'Market data is unavailable. You can still inspect the other report sections.');
-  else if (empty) setReportState('no_data', 'The source returned no trading pairs for this address.');
-  else setReportState('ready', 'Report ready. Coverage varies by section.');
+  lastSuccessfulReport = result;
+  lastSuccessfulAt = reportTimestamp(result);
+  const state = unavailable ? 'partial' : empty ? 'no_data' : 'ready';
+  let status = unavailable ? 'Market data is unavailable. You can still inspect the other report sections.' :
+    empty ? 'The source returned no trading pairs for this address.' : 'Report ready. Coverage varies by section.';
+  if (refreshed) {
+    if (state === 'ready') {
+      const retrievedAt = new Date(market.updated_at || '');
+      status = Number.isNaN(retrievedAt.getTime()) ? 'Market data retrieval time unavailable.' :
+        `Market data retrieved at ${new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' }).format(retrievedAt)}`;
+    }
+    status = `Report refreshed · ${status}`;
+  }
+  setReportState(state, status);
   if (saved) {
     document.getElementById('report-status').textContent = 'Showing saved report.';
     window.ReportWorkspace?.renderAI(result, {message:'Run a new token analysis to generate an AI report.'});
@@ -170,7 +179,7 @@ async function openReport() {
   const id = new URLSearchParams(window.location.search).get('report');
   if (id === null || !TokenAI.isSolanaAddress(reportAddress)) return loadReport();
   const report = window.ReportHistory?.find(id, 'token', reportAddress);
-  if (report) renderReport(report, true);
+  if (report) renderReport(report, { saved: true });
   else {
     document.getElementById('error-title').textContent = 'Saved report unavailable';
     document.getElementById('error-detail').textContent = 'This saved report is unavailable in this browser.';
@@ -190,9 +199,9 @@ async function loadReport() {
   inFlight = true;
   const currentAiRequest = ++aiRequestId;
   const refreshing = Boolean(lastSuccessfulReport);
-  if (!refreshing) window.ReportWorkspace?.render(null, true);
-  setReportState(refreshing ? 'refreshing' : 'loading', refreshing ? 'Refreshing the report. Your current data remains visible.' : 'Requesting current market data from DEX Screener.');
   try {
+    setReportState(refreshing ? 'refreshing' : 'loading', refreshing ? 'Refreshing the report. Your current data remains visible.' : 'Requesting current market data from DEX Screener.');
+    if (!refreshing) window.ReportWorkspace?.render(null, true);
     const base = await TokenAI.apiBase();
     const result = await TokenAI.requestJson(`${base}/analyses/token?allow_partial=true`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: reportAddress }),
@@ -202,7 +211,7 @@ async function loadReport() {
       throw new Error('The source returned an incomplete report. Please try again.');
     }
     window.ReportHistory?.save(result);
-    renderReport(result);
+    renderReport(result, { refreshed: refreshing });
     if (new URLSearchParams(window.location.search).has('report')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
     }
@@ -222,7 +231,6 @@ async function loadReport() {
       setReportState('stale', `Refresh failed. Showing the previous report, last updated ${age}. · ${message}`, !invalidAddress);
       renderLastUpdated(true);
     } else {
-      window.ReportWorkspace?.render(null);
       document.getElementById('error-title').textContent = invalidAddress ? 'This address is not valid.' : "We couldn't load this report.";
       document.getElementById('error-detail').textContent = message;
       setReportState('error', invalidAddress ? 'Check the address in this page’s URL or start a new analysis.' : 'Your address is preserved.', !invalidAddress);

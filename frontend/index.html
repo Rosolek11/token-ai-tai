@@ -73,7 +73,7 @@
       <div class="signal-strip" aria-hidden="true"><div class="signal-strip__track">SOLANA INTELLIGENCE <span>✦</span> TOKEN CONTEXT <span>✦</span> WALLET PATTERNS <span>✦</span> SOURCE-BASED INSIGHTS <span>✦</span> SOLANA INTELLIGENCE <span>✦</span> TOKEN CONTEXT <span>✦</span> WALLET PATTERNS <span>✦</span> SOURCE-BASED INSIGHTS <span>✦</span></div></div>
 
       <section class="console-section section-wrap" id="platforma" aria-labelledby="console-title">
-        <div class="section-heading reveal"><div><p class="section-kicker">01 / THE INTERFACE</p><h2 id="console-title">Two perspectives.<br /><em>One clear picture.</em></h2></div><p>Explore the report structure below, then open the workspace for a live token market snapshot. Security signals, wallet activity and AI interpretation are coming next.</p></div>
+        <div class="section-heading reveal"><div><p class="section-kicker">01 / THE INTERFACE</p><h2 id="console-title">Two perspectives.<br /><em>One clear picture.</em></h2></div><p>Choose Token or Wallet to see how an AI summary connects the available facts and shows what is missing.</p></div>
 
         <div class="console reveal" id="terminal">
           <div class="console-topbar"><div class="console-window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>TAI / WORKSPACE</span><span class="console-topbar__right">PREVIEW MODE <b>●</b></span></div>
@@ -90,13 +90,16 @@
             </div>
 
             <div class="console-preview" id="mode-panel" role="tabpanel" aria-labelledby="tab-token" tabindex="0">
-              <div class="preview-header"><div><p class="panel-label">REPORT PREVIEW <span>IN DEVELOPMENT</span></p><h3 id="preview-title">Token anatomy<span>.</span></h3></div><span class="preview-badge"><i></i> TOKEN VIEW</span></div>
+              <div class="preview-header"><div><p class="panel-label">REPORT PREVIEW</p><h3 id="preview-title">Token anatomy<span>.</span></h3></div><span class="preview-badge"><i></i> TOKEN VIEW</span></div>
               <p id="preview-description" class="preview-description">Market data, security signals and on-chain activity — brought together in context, beyond a single isolated metric.</p>
-              <div class="preview-visual" aria-hidden="true">
-                <div class="preview-visual__grid"></div>
-                <svg class="preview-line" viewBox="0 0 560 145" preserveAspectRatio="none"><defs><linearGradient id="line-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#65d9ff" stop-opacity=".34"/><stop offset="100%" stop-color="#65d9ff" stop-opacity="0"/></linearGradient></defs><path d="M0 111 C35 102 39 118 75 97 S132 111 163 80 207 95 234 68 286 96 317 62 364 68 394 43 433 67 461 35 510 56 560 18 L560 145 L0 145 Z" fill="url(#line-fill)"/><path class="preview-line__stroke" d="M0 111 C35 102 39 118 75 97 S132 111 163 80 207 95 234 68 286 96 317 62 364 68 394 43 433 67 461 35 510 56 560 18" fill="none" stroke="#65d9ff" stroke-width="2.5"/><circle class="preview-line__pulse" cx="560" cy="18" r="5" fill="#9fe8ff"/></svg>
-                <span class="preview-visual__axis">ILLUSTRATIVE DATA / NOT MARKET PRICES</span>
-              </div>
+              <section class="preview-ai" aria-labelledby="preview-ai-title">
+                <header class="preview-ai__heading">
+                  <h4 id="preview-ai-title">AI summary</h4>
+                  <span class="preview-ai__badge">Illustrative example</span>
+                </header>
+                <p id="preview-ai-summary">Trading is concentrated in one pool. Holder data is missing, so we cannot tell whether a few wallets control most of the supply.</p>
+                <p id="preview-ai-evidence" class="preview-ai__evidence">Evidence in this example: pool liquidity and holder coverage.</p>
+              </section>
               <div class="preview-modules" id="preview-modules"></div>
               <div class="preview-footer"><span><i class="status-led"></i> REPORT STRUCTURE — PREVIEW</span><span>NO FINANCIAL ADVICE</span></div>
             </div>
@@ -105,24 +108,24 @@
       </section>
 
       <section class="process-section section-wrap" id="proces" aria-labelledby="process-title">
-        <div class="section-heading section-heading--process reveal"><div><p class="section-kicker">02 / HOW IT WORKS</p><h2 id="process-title">From address<br /><em>to understanding.</em></h2></div><p>The planned workflow separates raw data from interpretation. Every insight should be traceable to its source.</p></div>
+        <div class="section-heading section-heading--process reveal"><div><p class="section-kicker">02 / HOW IT WORKS</p><h2 id="process-title">From address<br /><em>to understanding.</em></h2></div>/div>
         <div class="process-track">
           <article class="process-step reveal"><span class="process-step__number">01</span><div class="process-step__symbol" aria-hidden="true">⌖</div><div><span class="process-step__tag">INPUT</span><h3>Enter an address</h3><p>Sign in with a Solana wallet, then enter a public token or wallet address to analyse.</p></div></article>
-          <article class="process-step reveal"><span class="process-step__number">02</span><div class="process-step__symbol" aria-hidden="true">⟐</div><div><span class="process-step__tag">COLLECT</span><h3>Gather signals</h3><p>Live market pairs, liquidity and price activity from DEX Screener. Additional security and on-chain sources are planned.</p></div></article>
-          <article class="process-step reveal"><span class="process-step__number">03</span><div class="process-step__symbol" aria-hidden="true">✳</div><div><span class="process-step__tag">INTERPRET</span><h3>Add AI context</h3><p>The model will interpret documented facts, highlight missing data and distinguish uncertainty from evidence.</p></div></article>
+          <article class="process-step reveal"><span class="process-step__number">02</span><div class="process-step__symbol" aria-hidden="true">⟐</div><div><span class="process-step__tag">COLLECT</span><h3>Gather signals</h3><p>Token reports combine market data, risk checks and holder data. Wallet reports show a sample of recent on-chain activity.</p></div></article>
+          <article class="process-step reveal"><span class="process-step__number">03</span><div class="process-step__symbol" aria-hidden="true">✳</div><div><span class="process-step__tag">INTERPRET</span><h3>Add AI context</h3><p>When AI is available, the summary explains key findings and points to the facts behind them.</p></div></article>
           <article class="process-step reveal"><span class="process-step__number">04</span><div class="process-step__symbol" aria-hidden="true">▣</div><div><span class="process-step__tag">REPORT</span><h3>See the full picture</h3><p>A clear report with reasoning, sources and limitations, designed to support your research.</p></div></article>
         </div>
       </section>
 
       <section class="sources-section section-wrap reveal" id="zrodla" aria-labelledby="sources-title">
         <div class="sources-orbit" aria-hidden="true"><div class="sources-orbit__ring"></div><span>✦</span></div>
-        <div class="sources-copy"><p class="section-kicker">03 / DATA SOURCES</p><h2 id="sources-title">No signal<br /><em>stands alone.</em></h2><p>DEX Screener is connected for token market data. RugCheck, GMGN, Birdeye and Solscan are planned to add different perspectives on the same address.</p></div>
-        <div class="source-rail" aria-label="Connected and planned data sources"><span>DEXSCREENER · CONNECTED</span><span>RUGCHECK · PLANNED</span><span>GMGN · PLANNED</span><span>BIRDEYE · PLANNED</span><span>SOLSCAN · PLANNED</span><small>PUBLIC DATA / READ ONLY</small></div>
+        <div class="sources-copy"><p class="section-kicker">03 / DATA SOURCES</p><h2 id="sources-title">No signal<br /><em>stands alone.</em></h2><p>DEX Screener supplies market data. RugCheck, DEXTools and GMGN contribute risk signals, Solscan supplies token holder data, and Solana RPC supplies wallet activity. Coverage varies by address and source availability.</p></div>
+        <div class="source-rail" aria-label="Report data sources"><span>DEX SCREENER</span><span>RUGCHECK</span><span>DEXTOOLS</span><span>GMGN</span><span>SOLSCAN</span><span>SOLANA RPC</span><small>PUBLIC DATA / READ ONLY</small></div>
       </section>
 
-      <section class="end-section section-wrap reveal" aria-labelledby="end-title"><div class="end-beam" aria-hidden="true"></div><p class="section-kicker">04 / WHAT COMES NEXT</p><h2 id="end-title">Less noise.<br /><span>More understanding.</span></h2><p>Start with a Solana contract address. Get a live market snapshot with a timestamp and source; security signals and AI reports are the next stage.</p><a class="button button--primary" href="/analysis"><span>Start an analysis</span><span class="button-arrow" aria-hidden="true">↗</span></a></section>
+      <section class="end-section section-wrap reveal" aria-labelledby="end-title"><div class="end-beam" aria-hidden="true"></div><h2 id="end-title">Less noise.<br /><span>More understanding.</span></h2><p>Enter a public Solana token or wallet address to explore its next level AI report and the sources behind it.</p><a class="button button--primary" href="/analysis"><span>Start an analysis</span><span class="button-arrow" aria-hidden="true">↗</span></a></section>
     </main>
 
-    <footer class="site-footer section-wrap"><a class="footer-brand" href="#top" aria-label="Token AI — home"><img class="footer-logo" src="/assets/logo.png" alt="" width="64" height="64" /><span class="footer-wordmark">TOKEN<span>AI</span><small>BUILT FOR CLARITY</small></span></a><p>Future reports are for educational and informational purposes. They do not constitute financial advice.</p><a href="#top">BACK TO TOP ↑</a><span class="footer-year">© <span id="year">2026</span> TOKEN AI</span></footer>
+    <footer class="site-footer section-wrap"><a class="footer-brand" href="#top" aria-label="Token AI — home"><img class="footer-logo" src="/assets/logo.png" alt="" width="64" height="64" /><span class="footer-wordmark">TOKEN<span>AI</span><small>BUILT FOR CLARITY</small></span></a><p>Reports are for research and do not constitute financial advice.</p><a href="#top">BACK TO TOP ↑</a><span class="footer-year">© <span id="year">2026</span> TOKEN AI</span></footer>
   </body>
 </html>

@@ -1,0 +1,55 @@
+#report-app > .report-header {
+  --display: 'Chakra Petch', sans-serif;
+  --body: 'Manrope', sans-serif;
+  height: 76px;
+  min-height: 76px;
+  padding: 8px 4%;
+  border-bottom: 1px solid #8ba6c222;
+  background: transparent;
+  color: #e6eef7;
+  font-family: var(--body);
+  backdrop-filter: none;
+}
+.report-header .brand-logo { width: 58px; height: 58px; }
+.report-header .brand-name { font-size: 21px; }
+.report-header .report-nav { display: flex; align-items: center; gap: clamp(12px, 2vw, 22px); }
+.report-header .report-nav > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  font: 600 14px/1.3 var(--body);
+  letter-spacing: normal;
+}
+.report-header .report-nav__history { color: #f0f6ff; }
+.report-header .report-nav__history:hover { text-decoration: underline; text-underline-offset: .25em; }
+.report-header .report-nav > .report-nav__new-analysis {
+  padding: 8px 14px;
+  border: 1px solid #487bb1;
+  border-radius: 30px;
+  background: rgba(48, 134, 222, .1);
+  color: #8cc8ff;
+}
+.report-header .report-nav > .report-nav__new-analysis:hover {
+  border-color: #8cc8ff;
+  background: rgba(48, 134, 222, .18);
+}
+.report-header .report-nav > a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+@media (max-width: 760px) {
+  #report-app > .report-header { height: 68px; min-height: 68px; padding-inline: 5%; }
+  .report-header .brand-logo { width: 48px; height: 48px; }
+  .report-header .brand-name { font-size: 18px; }
+}
+@media (max-width: 560px) {
+  #report-app > .report-header { flex-wrap: nowrap; gap: 15px; }
+}
+@media (max-width: 480px) {
+  #report-app > .report-header { height: auto; flex-wrap: wrap; gap: 8px 12px; }
+  .report-header .report-nav { gap: 10px; }
+  .report-header .report-nav > a { font-size: 13px; }
+  .report-header .report-nav > .report-nav__new-analysis { padding-inline: 8px; }
+}
+@media (max-width: 380px) {
+  .report-header .brand-logo { width: 38px; height: 38px; }
+  .report-header .brand-name small { font-size: 7px; letter-spacing: .08em; }
+}

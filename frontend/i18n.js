@@ -46,6 +46,7 @@
     [/^(.+) \/ (ok|partial|no_data|unavailable|not_configured|unauthorized|rate_limited)$/, (_, name, state) => `${name} / ${part(state)}`],
     [/^UNAVAILABLE \((.*)\)$/, (_, reason) => `NIEDOSTĘPNE (${part(reason)})`],
     [/^(.+) · Retrieved: (.*)$/, (_, status, time) => `${part(status)} · Pobrano: ${time}`],
+    [/^Market data retrieved at (\d{2}:\d{2}:\d{2})$/, (_, time) => `Dane rynkowe pobrano o ${time}`],
     [/^(.+) · (Enabled|Disabled)$/, (_, title, value) => `${part(title)} · ${part(value)}`],
     [/^Excludes (\d+) unpriced token\(s\)$/, (_, n) => `Bez ${n} niewycenionych tokenów`],
     [/^(\d+) held token\(s\) have no active DEX Screener liquidity pair and are excluded from the USD total\.$/, (_, n) => `${n} posiadanych tokenów nie ma aktywnej pary na DEX Screener i nie wlicza się do sumy USD.`],
