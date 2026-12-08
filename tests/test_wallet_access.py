@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from nacl.signing import SigningKey
 
 from app import wallet_access
+from app.analysis_history import AnalysisHistoryStore
 from app.main import app
 from scripts.smoke_test import sign_in, wallet_address
 
@@ -17,9 +18,11 @@ ADDRESS = "So11111111111111111111111111111111111111112"
 
 
 @pytest.fixture
-def browser(monkeypatch):
+def browser(monkeypatch, tmp_path):
+    database_url = f"sqlite:///{(tmp_path / 'wallet.db').as_posix()}"
+    store = AnalysisHistoryStore(database_url)
     monkeypatch.setattr(app.state, "settings", replace(app.state.settings, public_origin=ORIGIN, wallet_auth_required=True))
-    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess())
+    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess(store.engine))
     with TestClient(app, base_url=ORIGIN) as client:
         yield client
 
@@ -67,3 +70,24 @@ def test_nonce_is_browser_bound_single_use_and_requires_exact_signature(browser)
     assert any("Secure" in cookie and "HttpOnly" in cookie and cookie.startswith(wallet_access.SESSION + "=")
                for cookie in response.headers.get_list("set-cookie"))
     assert browser.post(AUTH + "/verify", json=payload, headers=HEADERS).status_code == 401
+
+
+def test_wallet_session_survives_restart_until_expiration_and_logout(browser, monkeypatch):
+    clock = [1_800_000_000]
+    monkeypatch.setattr(wallet_access, "time", lambda: clock[0])
+    assert browser.get(AUTH + "/github").status_code == 401
+    sign_in(browser, HEADERS)
+    key = browser.cookies.get(wallet_access.SESSION)
+    address = browser.get(AUTH + "/session").json()["address"]
+    engine = app.state.wallet_access.engine
+    engine.dispose()
+    reopened = AnalysisHistoryStore(str(engine.url))
+    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess(reopened.engine))
+    clock[0] += 9 * 60 * 60
+    assert browser.get(AUTH + "/session").json()["address"] == address
+    assert browser.get(AUTH + "/github").json() == {"login": None}
+    assert browser.post(AUTH + "/logout", headers=HEADERS).status_code == 204
+    assert app.state.wallet_access.session_address(key) is None
+    sign_in(browser, HEADERS)
+    clock[0] += wallet_access.SESSION_TTL
+    assert browser.get(AUTH + "/session").json()["address"] is None

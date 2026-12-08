@@ -363,10 +363,11 @@ def test_expired_session_without_refresh_requires_login(monkeypatch, copilot_set
 
 
 @pytest.mark.wallet_login
-def test_same_wallet_can_unlock_persisted_github_session_after_restart(monkeypatch, copilot_settings):
+def test_wallet_and_github_link_survive_restart(monkeypatch, copilot_settings):
     expires = int(time()) + 600
     monkeypatch.setattr(app.state, "settings", replace(copilot_settings, wallet_auth_required=True))
-    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess())
+    engine = app.state.history_store.engine
+    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess(engine))
     monkeypatch.setattr(github_auth, "exchange_code", lambda *args: github_auth.GitHubSession(
         "1", "alice", github_auth.GitHubTokens("gho_alice", expires), expires,
     ))
@@ -383,9 +384,9 @@ def test_same_wallet_can_unlock_persisted_github_session_after_restart(monkeypat
         signer = SigningKey.generate()
         verify_wallet(signer)
         finish_login(browser, begin_login(browser)["state"], "alice")
-        monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess())
-        assert browser.get(ANALYSIS).status_code == 401
-        verify_wallet(signer)
+        monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess(engine))
         assert browser.get(ANALYSIS).status_code == 200
+        assert browser.get("/api/auth/wallet/github").json() == {"login": "alice"}
         verify_wallet(SigningKey.generate())
         assert browser.get(f"{AUTH}/session").json()["login"] is None
+        assert browser.get("/api/auth/wallet/github").json() == {"login": None}

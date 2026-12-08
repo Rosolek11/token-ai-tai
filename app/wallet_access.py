@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from re import fullmatch
 from secrets import compare_digest, token_urlsafe
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -16,15 +16,18 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
 from pydantic import BaseModel, Field
+from sqlalchemy import text
+from starlette.concurrency import run_in_threadpool
 
 from app import github_auth
+from app.github_storage import fingerprint
 
 router = APIRouter(prefix="/api/auth/wallet")
 PRIVATE = {"Cache-Control": "no-store"}
 SESSION = "tai_wallet_session"
 CHALLENGE = "tai_wallet_challenge"
 CHALLENGE_TTL = 300
-SESSION_TTL = 8 * 60 * 60
+SESSION_TTL = 30 * 24 * 60 * 60
 ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 XYZ_TIERS = ((25, 5), (40, 10), (80, 30), (150, 60), (300, 100))
 
@@ -50,16 +53,10 @@ class WalletChallenge:
     message: str
 
 
-@dataclass(frozen=True)
-class WalletSession:
-    expires: float
-    address: str
-
-
 class WalletAccess:
-    def __init__(self):
+    def __init__(self, engine):
+        self.engine = engine
         self.challenges: OrderedDict[str, WalletChallenge] = OrderedDict()
-        self.sessions: OrderedDict[str, WalletSession] = OrderedDict()
         self.lock = Lock()
 
     def add(self, records, value, capacity):
@@ -80,11 +77,35 @@ class WalletAccess:
                 del records[key]
             return value if value and value.expires > monotonic() else None
 
+    def session_address(self, key: str | None) -> str | None:
+        if not key or not fullmatch(r"[A-Za-z0-9_-]{43}", key):
+            return None
+        with self.engine.connect() as conn:
+            return conn.execute(text("""SELECT address FROM wallet_sessions
+                WHERE session_hash=:key AND expires_at>:now"""), {"key": fingerprint(key), "now": int(time())}).scalar_one_or_none()
+
+    def begin_session(self, address: str, previous: str | None) -> str:
+        key = token_urlsafe(32)
+        now = int(time())
+        with self.engine.begin() as conn:
+            conn.execute(text("DELETE FROM wallet_sessions WHERE expires_at<=:now"), {"now": now})
+            if previous:
+                conn.execute(text("DELETE FROM wallet_sessions WHERE session_hash=:key"), {"key": fingerprint(previous)})
+            conn.execute(text("""INSERT INTO wallet_sessions (session_hash, address, expires_at)
+                VALUES (:key, :address, :expires)"""),
+                {"key": fingerprint(key), "address": address, "expires": now + SESSION_TTL})
+        return key
+
+    def revoke_session(self, key: str | None) -> None:
+        if key:
+            with self.engine.begin() as conn:
+                conn.execute(text("DELETE FROM wallet_sessions WHERE session_hash=:key"), {"key": fingerprint(key)})
+
 
 def current_wallet(request: Request) -> str | None:
-    access = request.app.state.wallet_access
-    session = access.find(access.sessions, request.cookies.get(SESSION))
-    return session.address if session else None
+    if not hasattr(request.state, "wallet_address"):
+        request.state.wallet_address = request.app.state.wallet_access.session_address(request.cookies.get(SESSION))
+    return request.state.wallet_address
 
 
 def require_origin(request: Request) -> str:
@@ -131,6 +152,16 @@ def status(request: Request, response: Response) -> dict:
                            "tiers": [{"minUsd": usd, "usesPerWeek": uses} for usd, uses in XYZ_TIERS]}}
 
 
+@router.get("/github")
+def linked_github(request: Request, response: Response) -> dict:
+    address = current_wallet(request)
+    if not address:
+        raise HTTPException(401, "WALLET_SIGN_IN_REQUIRED", headers=PRIVATE)
+    session = github_auth.current_session(request) if github_auth.configured(request.app.state.settings) else None
+    response.headers.update(PRIVATE)
+    return {"login": session.login if session and session.wallet_address == address else None}
+
+
 @router.post("/challenge")
 def challenge(payload: AddressInput, request: Request, response: Response) -> dict:
     origin = require_origin(request)
@@ -165,8 +196,7 @@ def verify(payload: VerifyInput, request: Request, response: Response) -> dict:
     except (ValueError, Base64Error, BadSignatureError) as error:
         raise HTTPException(401, "WALLET_SIGNATURE_INVALID", headers=PRIVATE) from error
 
-    access.find(access.sessions, request.cookies.get(SESSION), consume=True)
-    session_id = access.add(access.sessions, WalletSession(monotonic() + SESSION_TTL, pending.address), 4096)
+    session_id = access.begin_session(pending.address, request.cookies.get(SESSION))
     response.headers.update(PRIVATE)
     set_cookie(response, SESSION, session_id, SESSION_TTL, origin)
     clear_copilot_session(request, response, origin, verified_wallet=pending.address)
@@ -178,7 +208,7 @@ def verify(payload: VerifyInput, request: Request, response: Response) -> dict:
 def logout(request: Request) -> Response:
     origin = require_origin(request)
     access = request.app.state.wallet_access
-    access.find(access.sessions, request.cookies.get(SESSION), consume=True)
+    access.revoke_session(request.cookies.get(SESSION))
     access.find(access.challenges, request.cookies.get(CHALLENGE), consume=True)
     response = Response(status_code=204, headers=PRIVATE)
     clear_copilot_session(request, response, origin)
@@ -208,9 +238,10 @@ async def protect_tools(request: Request, call_next):
     if not (page or api):
         return await call_next(request)
     origin = request.app.state.settings.public_origin
-    if page and (request.url.netloc != urlsplit(origin).netloc or not current_wallet(request)):
+    address = await run_in_threadpool(current_wallet, request)
+    if page and (request.url.netloc != urlsplit(origin).netloc or not address):
         return RedirectResponse(access_url(request), status_code=303, headers=PRIVATE)
-    if api and not current_wallet(request):
+    if api and not address:
         return JSONResponse({"detail": "WALLET_SIGN_IN_REQUIRED"}, status_code=401, headers=PRIVATE)
     if api and request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.headers.get("origin") != origin:
         return JSONResponse({"detail": "WALLET_ORIGIN_REQUIRED"}, status_code=403, headers=PRIVATE)

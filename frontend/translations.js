@@ -1,6 +1,21 @@
 /* English source text → Polish UI copy. Provider names and addresses stay unchanged. */
 (function (root) {
   const entries = `
+Wallet account|Konto portfela
+Connected wallet|Połączony portfel
+Checking GitHub…|Sprawdzanie konta GitHub…
+GitHub status unavailable|Status GitHub niedostępny
+Not signed in|Nie zalogowano
+Loading holdings…|Pobieranie salda…
+Wallet holdings unavailable|Dane o aktywach portfela niedostępne
+SOL balance|Saldo SOL
+Token types|Liczba różnych tokenów
+Estimated value|Szacunkowa wartość
+Known value|Wartość wycenionych aktywów
+Token balances|Salda tokenów
+View wallet report|Pokaż raport portfela
+Wallet address copied|Skopiowano adres portfela
+Select the wallet address to copy it.|Zaznacz adres portfela, aby go skopiować.
 Solana access — Token AI|Dostęp Solana — Token AI
 SOLANA MAINNET|SOLANA MAINNET
 Sign in with a Solana wallet|Zaloguj się portfelem Solana

@@ -24,7 +24,7 @@ def test_migrations_apply_and_are_idempotent(tmp_path: Path) -> None:
     database_url = f"sqlite:///{db_file.as_posix()}"
 
     first_run = run_migrations(database_url)
-    assert first_run == ["001", "002", "003"]
+    assert first_run == ["001", "002", "003", "004"]
 
     second_run = run_migrations(database_url)
     assert second_run == []

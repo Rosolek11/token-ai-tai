@@ -1,0 +1,36 @@
+.account-menu { position: relative; flex: none; color: #eaf3ff; font: 500 13px/1.45 var(--body); }
+.account-menu[hidden], .account-panel[hidden] { display: none; }
+.account-toggle {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 10px; min-height: 36px;
+  color: #eaf3ff; background: #10243b; border: 1px solid #477199; border-radius: 9px;
+  font: 600 12px var(--display); cursor: pointer;
+}
+.account-toggle::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #72dfbe; }
+.account-toggle[aria-expanded="true"] { border-color: var(--blue); }
+.account-panel {
+  position: absolute; inset-block-start: 100%; inset-inline-end: 0; z-index: 20;
+  width: min(328px, calc(100vw - 32px)); padding: 16px; border: 1px solid #477199;
+  border-radius: 12px 0 12px 12px; background: #0c192a;
+  box-shadow: 0 15px 40px #0009; color: #deebfd; text-align: left;
+}
+.account-panel h2 { margin: 0 0 10px; color: #f0f7ff; font: 650 18px var(--display); }
+.account-panel h3 { margin: 12px 0 5px; font-size: 13px; }
+.account-address, .account-github, .account-links { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.account-address code { overflow-wrap: anywhere; min-width: 0; font-size: 11px; user-select: all; }
+.account-panel button { flex: none; padding: 4px 7px; background: transparent; color: #b6dafe; border: 1px solid #406086; border-radius: 6px; font: inherit; cursor: pointer; }
+.account-menu :is(button,a):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.account-github, .account-holdings, .account-links { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #2b425b; }
+.account-github span { overflow-wrap: anywhere; text-align: right; }
+.account-metrics, .account-tokens { margin: 0; padding: 0; }
+.account-metrics > div, .account-tokens > li { display: flex; justify-content: space-between; gap: 10px; padding-block: 3px; }
+.account-metrics dt { color: #a8c0d8; }
+.account-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
+.account-tokens li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-links a { color: #9dcfff; }
+.account-links a:hover { text-decoration: underline; }
+.account-feedback { margin: 8px 0 0; }
+.account-feedback:empty { display: none; }
+@media (max-width: 600px) {
+  .site-header:has(.account-menu:not([hidden])) { height: auto !important; flex-wrap: wrap !important; }
+  .site-header .header-actions:has(.account-menu:not([hidden])) { flex-wrap: wrap; justify-content: flex-end; }
+}

@@ -24,6 +24,11 @@ for (const provider of ['Phantom', 'Trust Wallet']) {
     const {publicKey, privateKey} = generateKeyPairSync('ed25519');
     const address = addressOf(publicKey);
     await page.route(url => url.origin !== baseURL, route => route.abort());
+    await page.route('**/api/auth/wallet/github', route => route.fulfill({json:{login:'test-analyst'}}));
+    await page.route(`**/api/wallets/${address}/assets`, route => route.fulfill({json:{
+      address, status:'ok', sol_balance:2.5, fungible_token_count:1, total_portfolio_value_usd:300,
+      valuation_complete:true, tokens:[{mint:'sample', symbol:'USDC', ui_amount:25}],
+    }}));
     await page.exposeFunction('signTestMessage', bytes => {
       expect(Buffer.from(bytes).toString()).toContain(`Wallet: ${address}`);
       return [...sign(null, Buffer.from(bytes), privateKey)];
@@ -61,6 +66,19 @@ for (const provider of ['Phantom', 'Trust Wallet']) {
     await expect(page).toHaveURL(/\/analysis$/);
     await expect(page.locator('#analysis-form')).toBeVisible();
     await expect(page.locator('#report-intro')).toBeHidden();
+    const account = page.getByRole('button', {name:'Wallet account'});
+    await expect(account).toHaveText(new RegExp(address.slice(0, 5) + '…' + address.slice(-4)));
+    await account.hover();
+    const accountPanel = page.getByRole('region', {name:'Connected wallet'});
+    await expect(accountPanel).toContainText(address);
+    await expect(accountPanel).toContainText('@test-analyst');
+    await expect(accountPanel).toContainText('2.5 SOL');
+    await expect(accountPanel).toContainText('USDC');
+    await account.click();
+    await page.locator('#analysis-title').hover();
+    await expect(accountPanel).toBeVisible();
+    await page.locator('#analysis-title').click();
+    await expect(accountPanel).toBeHidden();
     await page.getByRole('link', {name:/Wallet access/}).click();
     await expect(page.locator('#wallet-access-status')).toHaveText(address);
     await page.getByRole('button', {name:'Disconnect wallet'}).click();

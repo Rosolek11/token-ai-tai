@@ -93,6 +93,18 @@ MIGRATIONS: tuple[Migration, ...] = (
             "CREATE INDEX IF NOT EXISTS ix_analysis_history_github_user_id ON analysis_history (github_user_id)",
         ),
     ),
+    Migration(
+        version="004",
+        name="persist_wallet_sessions",
+        statements=(
+            """CREATE TABLE IF NOT EXISTS wallet_sessions (
+                session_hash VARCHAR(64) PRIMARY KEY,
+                address VARCHAR(44) NOT NULL,
+                expires_at BIGINT NOT NULL
+            )""",
+            "CREATE INDEX IF NOT EXISTS ix_wallet_sessions_expiry ON wallet_sessions (expires_at)",
+        ),
+    ),
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version

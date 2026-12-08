@@ -86,7 +86,7 @@ app.state.ai_providers = ProviderManager(
     allow_paid_fallback=app.state.settings.ai_allow_paid_fallback,
 )
 protect_transport_logs()
-app.state.wallet_access = wallet_access.WalletAccess()
+app.state.wallet_access = wallet_access.WalletAccess(app.state.history_store.engine)
 app.include_router(github_auth.router)
 app.include_router(wallet_access.router)
 app.middleware("http")(wallet_access.protect_tools)
@@ -209,7 +209,7 @@ def client_config() -> dict[str, str]:
 def home() -> HTMLResponse:
     page = (FRONTEND_DIR / "index.html").read_text(encoding="utf-8")
     page = version_page_assets(page, ("styles.css", "translations.js", "i18n.js", "main.js"))
-    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(add_account_menu(page), headers={"Cache-Control": "no-cache"})
 
 
 def version_page_assets(page: str, names: tuple[str, ...]) -> str:
@@ -217,6 +217,12 @@ def version_page_assets(page: str, names: tuple[str, ...]) -> str:
         version = sha256((FRONTEND_DIR / name).read_bytes()).hexdigest()[:16]
         page = page.replace(f'"/assets/{name}"', f'"/assets/{name}?v={version}"')
     return page
+
+
+def add_account_menu(page: str) -> str:
+    page = page.replace("</head>", '  <link rel="stylesheet" href="/assets/account-menu.css" />\n'
+                        '    <script src="/assets/account-menu.js" defer></script>\n  </head>', 1)
+    return version_page_assets(page, ("account-menu.css", "account-menu.js"))
 
 
 @app.get("/analysis", include_in_schema=False)
@@ -252,7 +258,7 @@ def report_page(filename: str, *, show_intro: bool = True, headers: dict | None 
     intro = (FRONTEND_DIR / "report-intro.html").read_text(encoding="utf-8").strip() if show_intro else ""
     page = page.replace("<!-- report-intro -->", intro, 1)
     page = version_page_assets(page, ("styles.css", "translations.js", "report-intro.css", "report-intro.js", "access.js"))
-    return HTMLResponse(page, headers=headers or {"Cache-Control": "no-cache"})
+    return HTMLResponse(add_account_menu(page), headers=headers or {"Cache-Control": "no-cache"})
 
 
 @app.get("/history", include_in_schema=False)
