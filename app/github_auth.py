@@ -1,4 +1,4 @@
-"""GitHub OAuth for personal Copilot accounts. User tokens stay in process memory."""
+"""GitHub OAuth with PKCE and persistent, encrypted user sessions."""
 
 import base64
 from collections import OrderedDict
@@ -7,12 +7,13 @@ from hashlib import sha256
 from html import escape
 from hmac import compare_digest
 import json
+import logging
 from pathlib import Path
 import re
 from secrets import token_urlsafe
 from tempfile import NamedTemporaryFile
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
 from urllib.parse import urlencode, urlsplit
 
 import httpx
@@ -20,7 +21,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app import config
-from app.ai_analysis import AIAnalysisStore
+from app.event_log import event
+from app.github_storage import GitHubDatabase, GitHubSession, GitHubTokens, fingerprint
 
 router = APIRouter(prefix="/api/auth/github")
 SESSION_COOKIE = "tai_github_session"
@@ -28,16 +30,8 @@ OAUTH_COOKIE = "tai_github_state"
 SETUP_COOKIE = "tai_github_setup"
 OAUTH_AGE = 600
 SESSION_AGE = 8 * 60 * 60
+REFRESHABLE_SESSION_AGE = 30 * 24 * 60 * 60
 PRIVATE_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-
-
-@dataclass
-class GitHubSession:
-    login: str
-    token: str = field(repr=False)
-    expires_at: float
-    store: AIAnalysisStore = field(default_factory=AIAnalysisStore, repr=False)
-    inference_lock: Lock = field(default_factory=Lock, repr=False)
 
 
 @dataclass
@@ -55,8 +49,8 @@ class SetupAttempt:
 
 
 class GitHubSessions:
-    def __init__(self):
-        self.sessions: OrderedDict[str, GitHubSession] = OrderedDict()
+    def __init__(self, engine):
+        self.database = GitHubDatabase(engine)
         self.attempts: OrderedDict[str, OAuthAttempt] = OrderedDict()
         self.setups: OrderedDict[str, SetupAttempt] = OrderedDict()
         self.setup_lock = Lock()
@@ -91,9 +85,71 @@ def setup_available(request: Request) -> bool:
             and request.client is not None and request.client.host in config.LOOPBACK_HOSTS)
 
 
+class GitHubTokenRejected(ValueError):
+    pass
+
+
+def revoke_session(database, session_id, reason, *, previous=None):
+    if database.delete(session_id, previous=previous):
+        event("github.session.invalidated", reason=reason)
+
+
 def current_session(request: Request) -> GitHubSession | None:
-    registry = request.app.state.github_sessions
-    return registry.access(registry.sessions, request.cookies.get(SESSION_COOKIE))
+    session_id = request.cookies.get(SESSION_COOKIE)
+    if not session_id:
+        return None
+    database = request.app.state.github_sessions.database
+    settings = request.app.state.settings
+    session, encrypted = database.load(session_id, settings)
+    if session is None:
+        if encrypted:
+            revoke_session(database, session_id, "credentials_invalid", previous=encrypted)
+        return None
+    now = int(time())
+    if session.expires_at <= now:
+        revoke_session(database, session_id, "session_expired", previous=encrypted)
+        return None
+    try:
+        if session.tokens.expires_at <= now + 60 and session.tokens.refresh and session.tokens.refresh_expires_at > now:
+            with database.lease("refresh:" + fingerprint(session_id), 30) as acquired:
+                if not acquired:
+                    raise HTTPException(503, "GITHUB_SESSION_REFRESH_IN_PROGRESS", headers=PRIVATE_HEADERS)
+                current, encrypted = database.load(session_id, settings)
+                if current is None:
+                    return None
+                session = current
+                if session.tokens.expires_at <= now + 60:
+                    tokens = refresh_tokens(settings, session.tokens.refresh)
+                    session = replace(session, tokens=tokens)
+                    if not database.save(session_id, settings, session, replacing=encrypted):
+                        return None
+                    event("github.session.renewed")
+                    # An upstream rejection must invalidate the newly stored credentials.
+                    stored, encrypted = database.load(session_id, settings)
+                    if stored is None:
+                        return None
+                    session = stored
+        if session.tokens.expires_at <= now:
+            revoke_session(database, session_id, "token_expired", previous=encrypted)
+            return None
+        user_id, login = fetch_profile(session.token)
+        if user_id != session.user_id:
+            raise GitHubTokenRejected()
+        return replace(session, login=login)
+    except GitHubTokenRejected:
+        revoke_session(database, session_id, "authorization_rejected", previous=encrypted)
+        return None
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        event("github.session.validation_failed", logging.WARNING, reason="github_unavailable")
+        raise HTTPException(503, "GITHUB_SESSION_UNAVAILABLE", headers=PRIVATE_HEADERS) from None
+
+
+def history_owner(request: Request, response: Response) -> str | None:
+    if configured(request.app.state.settings):
+        response.headers.update(PRIVATE_HEADERS)
+        session = current_session(request)
+        return session.user_id if session else None
+    return None
 
 
 def require_origin(request: Request) -> None:
@@ -126,6 +182,7 @@ def session_status(request: Request, response: Response) -> dict:
 def login(request: Request, address: str = "", subject: str = "token") -> Response:
     settings = request.app.state.settings
     if not configured(settings) and not setup_available(request):
+        event("github.login.failed", logging.WARNING, reason="not_configured")
         raise HTTPException(503, "GITHUB_OAUTH_NOT_CONFIGURED", headers=PRIVATE_HEADERS)
     address = address if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", address) else ""
     subject = "wallet" if subject == "wallet" else "token"
@@ -254,30 +311,57 @@ def setup_callback(request: Request, state: str = "", code: str = "") -> Respons
     return response
 
 
-def exchange_code(settings, code: str, verifier: str) -> tuple[str, str, int]:
-    with httpx.Client(timeout=8, follow_redirects=False, trust_env=False) as client:
-        exchange = client.post("https://github.com/login/oauth/access_token", data={
-            "client_id": settings.github_oauth_client_id, "client_secret": settings.github_oauth_client_secret,
-            "code": code, "redirect_uri": callback_url(settings), "code_verifier": verifier,
-        }, headers={"Accept": "application/json"})
-        exchange.raise_for_status()
-        data = exchange.json()
-        token = data.get("access_token")
-        expected_prefix = "ghu_" if settings.github_app else "gho_"
-        if not isinstance(token, str) or not token.startswith(expected_prefix):
-            raise ValueError("Expected a GitHub user access token")
-        profile = client.get("https://api.github.com/user", headers={
-            "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        })
-        profile.raise_for_status()
-        login = profile.json().get("login")
-        if not isinstance(login, str) or not login:
-            raise ValueError("Missing GitHub login")
-        age = min(SESSION_AGE, int(data.get("expires_in", SESSION_AGE)))
-        if age <= 0:
-            raise ValueError("Expired GitHub token")
-        return login, token, age
+def fetch_profile(token: str) -> tuple[str, str]:
+    profile = httpx.get("https://api.github.com/user", headers={
+        "Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }, timeout=8, follow_redirects=False, trust_env=False)
+    if profile.status_code == 401:
+        raise GitHubTokenRejected()
+    profile.raise_for_status()
+    data = profile.json()
+    user_id, login = data.get("id"), data.get("login")
+    if type(user_id) is not int or user_id <= 0 or not isinstance(login, str) or not login:
+        raise ValueError("Invalid GitHub profile")
+    return str(user_id), login
+
+
+def exchange_tokens(settings, **grant) -> GitHubTokens:
+    response = httpx.post("https://github.com/login/oauth/access_token", data={
+        "client_id": settings.github_oauth_client_id, "client_secret": settings.github_oauth_client_secret,
+        **grant,
+    }, headers={"Accept": "application/json"}, timeout=8, follow_redirects=False, trust_env=False)
+    if response.status_code in {200, 400, 401, 422}:
+        data = response.json()
+        if data.get("error") in ("bad_refresh_token", "invalid_grant", "expired_token", "invalid_refresh_token"):
+            raise GitHubTokenRejected()
+    response.raise_for_status()
+    data = response.json()
+    token = data.get("access_token")
+    expected_prefix = "ghu_" if settings.github_app else "gho_"
+    if not isinstance(token, str) or not token.startswith(expected_prefix):
+        raise ValueError("Expected a GitHub user access token")
+    age = int(data.get("expires_in", SESSION_AGE))
+    if age <= 0:
+        raise ValueError("Expired GitHub token")
+    refresh = data.get("refresh_token")
+    refresh_age = int(data.get("refresh_token_expires_in") or 0)
+    now = int(time())
+    return GitHubTokens(token, now + age, refresh if isinstance(refresh, str) and refresh_age > 0 else None,
+                        now + refresh_age if refresh_age > 0 else 0)
+
+
+def refresh_tokens(settings, refresh_token: str) -> GitHubTokens:
+    return exchange_tokens(settings, grant_type="refresh_token", refresh_token=refresh_token)
+
+
+def exchange_code(settings, code: str, verifier: str) -> GitHubSession:
+    tokens = exchange_tokens(settings, code=code, redirect_uri=callback_url(settings), code_verifier=verifier)
+    user_id, login = fetch_profile(tokens.access)
+    now = int(time())
+    expiration = (min(now + REFRESHABLE_SESSION_AGE, tokens.refresh_expires_at) if tokens.refresh
+                  else min(now + SESSION_AGE, tokens.expires_at))
+    return GitHubSession(user_id, login, tokens, expiration)
 
 
 @router.get("/callback")
@@ -289,21 +373,29 @@ def callback(request: Request, state: str = "", code: str = "") -> RedirectRespo
     if configured(settings) and state_cookie and compare_digest(state.encode(), state_cookie.encode()):
         attempt = registry.access(registry.attempts, state, remove=True)
     if attempt is None:
+        event("github.login.failed", logging.WARNING, reason="invalid_state")
         raise HTTPException(400, "GITHUB_OAUTH_STATE_INVALID", headers=PRIVATE_HEADERS)
     destination = attempt.destination
     report = destination.startswith(("/token/", "/wallet/"))
     response = redirect(destination + ("?github=login_failed#ai" if report else "?github=login_failed"))
     if code:
         try:
-            login, token, age = exchange_code(settings, code, attempt.verifier)
+            session = exchange_code(settings, code, attempt.verifier)
         except (httpx.HTTPError, ValueError, AttributeError, TypeError):
-            pass
+            event("github.login.failed", logging.WARNING, reason="exchange_failed")
         else:
             session_id = token_urlsafe(32)
-            registry.access(registry.sessions, request.cookies.get(SESSION_COOKIE), remove=True)
-            registry.access(registry.sessions, session_id, add=GitHubSession(login, token, monotonic() + age))
+            from app.wallet_access import current_wallet
+
+            session = replace(session, wallet_address=current_wallet(request))
+            registry.database.save(session_id, settings, session)
+            revoke_session(registry.database, request.cookies.get(SESSION_COOKIE), "login_replaced")
+            event("github.session.created")
+            event("github.login.succeeded")
             response = redirect(destination + ("#ai" if report else ""))
-            cookie(response, SESSION_COOKIE, session_id, age, settings.public_origin)
+            cookie(response, SESSION_COOKIE, session_id, max(1, session.expires_at - int(time())), settings.public_origin)
+    else:
+        event("github.login.failed", logging.WARNING, reason="missing_code")
     response.delete_cookie(OAUTH_COOKIE, secure=settings.public_origin.startswith("https://"), httponly=True)
     return response
 
@@ -312,7 +404,7 @@ def callback(request: Request, state: str = "", code: str = "") -> RedirectRespo
 def logout(request: Request) -> Response:
     require_origin(request)
     registry = request.app.state.github_sessions
-    registry.access(registry.sessions, request.cookies.get(SESSION_COOKIE), remove=True)
+    revoke_session(registry.database, request.cookies.get(SESSION_COOKIE), "logout")
     response = Response(status_code=204, headers=PRIVATE_HEADERS)
     response.delete_cookie(SESSION_COOKIE, secure=request.app.state.settings.public_origin.startswith("https://"),
                            httponly=True)

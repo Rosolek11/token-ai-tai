@@ -62,6 +62,37 @@ MIGRATIONS: tuple[Migration, ...] = (
             """,
         ),
     ),
+    Migration(
+        version="003",
+        name="persist_github_sessions_and_owned_analyses",
+        statements=(
+            """CREATE TABLE IF NOT EXISTS github_sessions (
+                session_hash VARCHAR(64) PRIMARY KEY,
+                client_id VARCHAR(128) NOT NULL,
+                user_id VARCHAR(32) NOT NULL,
+                login VARCHAR(255) NOT NULL,
+                credentials TEXT NOT NULL,
+                expires_at BIGINT NOT NULL
+            )""",
+            "CREATE INDEX IF NOT EXISTS ix_github_sessions_expiry ON github_sessions (expires_at)",
+            """CREATE TABLE IF NOT EXISTS github_ai_analyses (
+                id VARCHAR(64) PRIMARY KEY,
+                user_id VARCHAR(32) NOT NULL,
+                address VARCHAR(80),
+                analysed_at VARCHAR(64) NOT NULL,
+                result_json TEXT NOT NULL
+            )""",
+            """CREATE INDEX IF NOT EXISTS ix_github_ai_analyses_owner_address_date
+                ON github_ai_analyses (user_id, address, analysed_at)""",
+            """CREATE TABLE IF NOT EXISTS github_leases (
+                resource VARCHAR(128) PRIMARY KEY,
+                holder VARCHAR(64) NOT NULL,
+                expires_at BIGINT NOT NULL
+            )""",
+            "ALTER TABLE analysis_history ADD COLUMN github_user_id VARCHAR(32)",
+            "CREATE INDEX IF NOT EXISTS ix_analysis_history_github_user_id ON analysis_history (github_user_id)",
+        ),
+    ),
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version
@@ -85,47 +116,55 @@ def create_migration_engine(database_url: str) -> Engine:
 def run_migrations(database_url: str) -> list[str]:
     """Apply all pending migrations in order. Returns list of newly applied versions."""
     engine = create_migration_engine(database_url)
-    applied_now: list[str] = []
     try:
-        dialect = engine.dialect.name
-        with engine.begin() as conn:
+        return migrate(engine)
+    finally:
+        engine.dispose()
+
+
+def migrate(engine: Engine) -> list[str]:
+    applied_now: list[str] = []
+    dialect = engine.dialect.name
+    with engine.begin() as conn:
+        if dialect == "sqlite":
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+        elif dialect == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(59362931)"))
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version VARCHAR(32) PRIMARY KEY,
+                    name VARCHAR(128) NOT NULL,
+                    applied_at VARCHAR(64) NOT NULL
+                )
+                """
+            )
+        )
+        existing = {
+            row[0]
+            for row in conn.execute(text("SELECT version FROM schema_migrations"))
+        }
+        for migration in MIGRATIONS:
+            if migration.version in existing:
+                continue
+            for statement in migration.statements:
+                conn.execute(text(_adapt_sql_for_dialect(statement, dialect)))
             conn.execute(
                 text(
                     """
-                    CREATE TABLE IF NOT EXISTS schema_migrations (
-                        version VARCHAR(32) PRIMARY KEY,
-                        name VARCHAR(128) NOT NULL,
-                        applied_at VARCHAR(64) NOT NULL
-                    )
+                    INSERT INTO schema_migrations (version, name, applied_at)
+                    VALUES (:version, :name, :applied_at)
                     """
-                )
+                ),
+                {
+                    "version": migration.version,
+                    "name": migration.name,
+                    "applied_at": datetime.now(timezone.utc).isoformat(),
+                },
             )
-            existing = {
-                row[0]
-                for row in conn.execute(text("SELECT version FROM schema_migrations"))
-            }
-            for migration in MIGRATIONS:
-                if migration.version in existing:
-                    continue
-                for statement in migration.statements:
-                    conn.execute(text(_adapt_sql_for_dialect(statement, dialect)))
-                conn.execute(
-                    text(
-                        """
-                        INSERT INTO schema_migrations (version, name, applied_at)
-                        VALUES (:version, :name, :applied_at)
-                        """
-                    ),
-                    {
-                        "version": migration.version,
-                        "name": migration.name,
-                        "applied_at": datetime.now(timezone.utc).isoformat(),
-                    },
-                )
-                applied_now.append(migration.version)
-        return applied_now
-    finally:
-        engine.dispose()
+            applied_now.append(migration.version)
+    return applied_now
 
 
 def check_database_readiness(database_url: str) -> dict[str, object]:

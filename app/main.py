@@ -2,6 +2,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from hashlib import sha256
+from hmac import compare_digest
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -20,6 +21,8 @@ from app.trading_activity import GmgnActivity, GmgnClient, get_gmgn_client
 from app.config import Settings
 from app.migrations import check_database_readiness
 from app import github_auth, wallet_access
+from app.ai_providers import ProviderManager, provider_keys
+from app.event_log import correlate, protect_transport_logs
 from app.ai_analysis import AIAnalysisClient, AIAnalysisResult, get_ai_client
 from app.analysis_history import (
     AnalysisHistoryPage,
@@ -76,11 +79,18 @@ app = FastAPI(
 app.state.settings = Settings.from_env()
 app.state.history_store = AnalysisHistoryStore(app.state.settings.database_url)
 app.state.source_cache = SourceCache()
-app.state.github_sessions = github_auth.GitHubSessions()
+app.state.github_sessions = github_auth.GitHubSessions(app.state.history_store.engine)
+app.state.ai_providers = ProviderManager(
+    retries=app.state.settings.ai_retries,
+    requests_per_minute=app.state.settings.ai_requests_per_minute,
+    allow_paid_fallback=app.state.settings.ai_allow_paid_fallback,
+)
+protect_transport_logs()
 app.state.wallet_access = wallet_access.WalletAccess()
 app.include_router(github_auth.router)
 app.include_router(wallet_access.router)
 app.middleware("http")(wallet_access.protect_tools)
+app.middleware("http")(correlate)
 app.mount("/assets", StaticFiles(directory=FRONTEND_DIR), name="assets")
 _recent_reports: OrderedDict = OrderedDict()
 _report_lock = Lock()
@@ -255,6 +265,7 @@ def analyse_wallet(
     payload: AnalysisRequest,
     wallet_provider: SolanaWalletClient = Depends(get_wallet_client),
     history_store: AnalysisHistoryStore = Depends(get_history_store),
+    owner: str | None = Depends(github_auth.history_owner),
 ) -> WalletReportResponse:
     if hasattr(wallet_provider, "fetch_wallet_report"):
         snapshot = wallet_provider.fetch_wallet_report(payload.address)
@@ -294,9 +305,10 @@ def analyse_wallet(
         subject_type="wallet",
         created_at=report.created_at,
         status=report.status,
+        github_user_id=owner,
     )
     with _report_lock:
-        _recent_reports[report.id] = (monotonic(), report)
+        _recent_reports[report.id] = (monotonic(), report, owner)
         if len(_recent_reports) > REPORT_CACHE_SIZE:
             _recent_reports.popitem(last=False)
     return report
@@ -310,6 +322,7 @@ def analyse_token(
     security_provider: SecurityDataClient = Depends(get_security_client),
     solscan: SolscanClient = Depends(get_solscan_client),
     history_store: AnalysisHistoryStore = Depends(get_history_store),
+    owner: str | None = Depends(github_auth.history_owner),
     allow_partial: bool = False,
     provider_timeout: float | None = None,
 ) -> TokenReportResponse:
@@ -358,12 +371,25 @@ def analyse_token(
         subject_type="token",
         created_at=report.created_at,
         status=report.status,
+        github_user_id=owner,
     )
     with _report_lock:
-        _recent_reports[report.id] = (monotonic(), report)
+        _recent_reports[report.id] = (monotonic(), report, owner)
         if len(_recent_reports) > REPORT_CACHE_SIZE:
             _recent_reports.popitem(last=False)
     return report
+
+
+@app.get("/api/ai/status")
+def ai_status(request: Request, response: Response) -> dict:
+    settings = request.app.state.settings
+    expected = settings.ai_status_token
+    scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
+    headers = {"Cache-Control": "no-store"}
+    if not expected or scheme.lower() != "bearer" or not compare_digest(supplied.encode(), expected.encode()):
+        raise HTTPException(401, "AI_STATUS_AUTH_REQUIRED", headers={**headers, "WWW-Authenticate": "Bearer"})
+    response.headers.update(headers)
+    return {"providers": request.app.state.ai_providers.snapshot(provider_keys(settings))}
 
 
 @app.get("/analyses/history", response_model=AnalysisHistoryPage)
@@ -373,12 +399,14 @@ def get_analysis_history(
     subject_type: SubjectType | None = Query(default=None),
     address: str | None = Query(default=None),
     history_store: AnalysisHistoryStore = Depends(get_history_store),
+    owner: str | None = Depends(github_auth.history_owner),
 ) -> AnalysisHistoryPage:
     if address is not None:
         validate_solana_address(address)
     return history_store.list_entries(
         page=page,
         page_size=page_size,
+        github_user_id=owner,
         subject_type=subject_type,
         address=address,
     )
@@ -406,7 +434,8 @@ def analyse_token_facts(
     if request is not None and request.report_id is not None:
         with _report_lock:
             cached = _recent_reports.get(request.report_id)
-        if cached is None or cached[1].address != address or monotonic() - cached[0] > REPORT_TTL_SECONDS:
+        if (cached is None or cached[1].address != address or monotonic() - cached[0] > REPORT_TTL_SECONDS
+                or cached[2] is not None and cached[2] != ai.user_id):
             return AIAnalysisResult(status="unavailable", reason="report_expired")
         snapshot = cached[1].model_dump(mode="json", exclude_none=True,
                                        include={"market_data","security_data","onchain_data",
@@ -495,6 +524,7 @@ def analyse_wallet_facts(
             cached = _recent_reports.get(request.report_id)
         if (
             cached is None
+            or cached[2] is not None and cached[2] != ai.user_id
             or cached[1].subject_type != "wallet"
             or cached[1].address != address
             or monotonic() - cached[0] > REPORT_TTL_SECONDS

@@ -1,32 +1,43 @@
-from base64 import urlsafe_b64encode
+from base64 import b64encode, urlsafe_b64encode
 from dataclasses import replace
+from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
+from time import time
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
 import pytest
 
-from app import config, copilot_analysis, github_auth
+from app import config, copilot_analysis, github_auth, wallet_access
+from app.analysis_history import AnalysisHistoryStore
 from app.main import app
 from app.security_data import get_security_client
 from app.source_data import NormalizedSourceData, SourceValue
+from nacl.signing import SigningKey
+from scripts.smoke_test import wallet_address
 
 ORIGIN = "http://localhost:8000"
 AUTH = "/api/auth/github"
 ADDRESS = "So11111111111111111111111111111111111111112"
 ANALYSIS = f"/api/tokens/{ADDRESS}/ai-analysis"
+github_fetch_profile = github_auth.fetch_profile
 
 
 @pytest.fixture
-def copilot_settings(monkeypatch):
+def copilot_settings(monkeypatch, tmp_path):
+
+    store = AnalysisHistoryStore(f"sqlite:///{tmp_path / 'github.db'}")
+    monkeypatch.setattr(app.state, "history_store", store)
+    monkeypatch.setattr(github_auth, "fetch_profile",
+                        lambda token: ({"gho_alice": "1", "gho_bob": "2"}[token], token[4:]))
     settings = replace(app.state.settings, ai_provider="github_copilot", public_origin=ORIGIN,
                        github_oauth_client_id="test-id", github_oauth_client_secret="test-secret",
                        bazaarlink_api_key="legacy-provider-key")
     monkeypatch.setattr(app.state, "settings", settings)
-    monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions())
+    monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions(store.engine))
     return settings
 
 
@@ -53,7 +64,9 @@ def test_two_users_keep_their_copilot_credentials_and_reports_separate(monkeypat
         def exchange(settings, code, verifier):
             challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
             assert challenge == {"alice": alice_request, "bob": bob_request}[code]["code_challenge"]
-            return code, f"gho_{code}", 60
+            expires = int(time()) + 600
+            return github_auth.GitHubSession({"alice": "1", "bob": "2"}[code], code,
+                                            github_auth.GitHubTokens(f"gho_{code}", expires), expires)
 
         monkeypatch.setattr(github_auth, "exchange_code", exchange)
         for client, attempt, login in [(alice, alice_request, "alice"), (bob, bob_request, "bob")]:
@@ -84,6 +97,21 @@ def test_two_users_keep_their_copilot_credentials_and_reports_separate(monkeypat
         assert tokens == ["gho_alice", "gho_bob"]
         assert alice.get(ANALYSIS).json()["score"] == 12
         assert bob.get(ANALYSIS).headers["cache-control"] == "no-store"
+        store = app.state.history_store
+        for owner, report_id in [("1", "alice-report"), ("2", "bob-report")]:
+            store.save(report_id=report_id, address=ADDRESS, subject_type="token", status="ok",
+                       github_user_id=owner, created_at=datetime.now(timezone.utc))
+        store.close()
+        restarted = AnalysisHistoryStore(store.database_url)
+        monkeypatch.setattr(app.state, "history_store", restarted)
+        monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions(restarted.engine))
+        for browser, name, score in [(alice, "alice", 12), (bob, "bob", 56)]:
+            assert browser.get(ANALYSIS).json()["score"] == score
+            visible = browser.get("/analyses/history").json()["items"]
+            assert [entry["report_id"] for entry in visible] == [f"{name}-report"]
+        with TestClient(app, base_url=ORIGIN) as anonymous:
+            assert anonymous.get("/analyses/history").json()["items"] == []
+
         assert alice.post(f"{AUTH}/logout", headers={"Origin": "https://other.example"}).status_code == 403
         assert alice.post(f"{AUTH}/logout", headers={"Origin": ORIGIN}).status_code == 204
         assert alice.get(ANALYSIS).status_code == 401
@@ -169,6 +197,9 @@ def test_sdk_uses_the_user_token_and_reports_where_a_timeout_occurred(monkeypatc
         async def start(self):
             pass
 
+        async def get_auth_status(self):
+            return SimpleNamespace(isAuthenticated=True)
+
         async def create_session(self, **options):
             assert options["model"] == "auto"
             assert options["available_tools"] == []
@@ -203,3 +234,158 @@ def test_sdk_uses_the_user_token_and_reports_where_a_timeout_occurred(monkeypatc
         with pytest.raises(copilot_analysis.CopilotTimeout) as error:
             complete()
         assert error.value.reason == expected_reason
+
+
+def test_refresh_survives_restart_and_revocation_invalidates_session(monkeypatch, copilot_settings, caplog):
+    import logging
+
+    import httpx
+    from sqlalchemy import text
+
+    caplog.set_level(logging.DEBUG, logger="uvicorn.error")
+    clock = [1_000_000]
+    monkeypatch.setattr(github_auth, "time", lambda: clock[0])
+    monkeypatch.setattr("app.github_storage.time", lambda: clock[0])
+    first, second = "gho_initial_secret", "gho_rotated_secret"
+    refresh, rotated_refresh = "ghr_initial_secret", "ghr_rotated_secret"
+    refresh_payloads = []
+
+    def post(url, *, data, **kwargs):
+        assert url == "https://github.com/login/oauth/access_token"
+        if data.get("grant_type") == "refresh_token":
+            refresh_payloads.append(data)
+            return httpx.Response(200, request=httpx.Request("POST", url), json={
+                "access_token": second, "expires_in": 1000, "refresh_token": rotated_refresh,
+                "refresh_token_expires_in": 3600,
+            })
+        assert data["code"] == "private-oauth-code" and data["code_verifier"]
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "access_token": first, "expires_in": 120, "refresh_token": refresh,
+            "refresh_token_expires_in": 3600,
+        })
+
+    revoked = [False]
+
+    def get(url, *, headers, **kwargs):
+        assert url == "https://api.github.com/user"
+        token = headers["Authorization"].split()[1]
+        assert token in {first, second}
+        return httpx.Response(401 if revoked[0] else 200, request=httpx.Request("GET", url),
+                              json={"id": 123, "login": "renamed" if token == second else "alice"})
+
+    monkeypatch.setattr(github_auth.httpx, "post", post)
+    monkeypatch.setattr(github_auth.httpx, "get", get)
+    monkeypatch.setattr(github_auth, "fetch_profile", github_fetch_profile)
+    with TestClient(app, base_url=ORIGIN) as browser:
+        state = begin_login(browser)["state"]
+        callback = finish_login(browser, state, "private-oauth-code")
+        cookie = browser.cookies[github_auth.SESSION_COOKIE]
+        assert browser.get(f"{AUTH}/session").json()["login"] == "alice"
+        store = app.state.history_store
+        with store.engine.connect() as conn:
+            row = conn.execute(text("SELECT * FROM github_sessions")).mappings().one()
+            assert row["user_id"] == "123"
+            assert all(value not in repr(row) for value in (cookie, first, refresh))
+        url = store.database_url
+        store.close()
+        restarted = AnalysisHistoryStore(url)
+        monkeypatch.setattr(app.state, "history_store", restarted)
+        monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions(restarted.engine))
+
+        clock[0] += 121
+        response = browser.get(f"{AUTH}/session")
+        assert response.json()["login"] == "renamed"
+        assert len(refresh_payloads) == 1 and refresh_payloads[0]["refresh_token"] == refresh
+        assert browser.cookies[github_auth.SESSION_COOKIE] == cookie
+        revoked[0] = True
+        assert browser.get(f"{AUTH}/session").json()["login"] is None
+        revoked[0] = False
+        assert browser.get(ANALYSIS).status_code == 401
+    assert all(value not in caplog.text for value in (
+        cookie, first, refresh, second, rotated_refresh, state, "private-oauth-code",
+        copilot_settings.github_oauth_client_secret,
+    ))
+    entries = [json.loads(record.message) for record in caplog.records if record.name == "uvicorn.error"]
+    assert any(item["event"] == "github.login.succeeded" and
+               item["request_id"] == callback.headers["x-request-id"] for item in entries)
+    assert any(item["event"] == "github.session.renewed" and
+               item["request_id"] == response.headers["x-request-id"] for item in entries)
+
+
+def test_copilot_denial_preserves_authenticated_session(monkeypatch, copilot_settings):
+    data = NormalizedSourceData(price={"price_usd": SourceValue(value=2, unit="USD", sourceId="dexscreener")})
+    monkeypatch.setitem(app.dependency_overrides, get_security_client, lambda: SimpleNamespace(
+        fetch_token_security=lambda address: SimpleNamespace(normalized_data=data)))
+    expires = int(time()) + 600
+    monkeypatch.setattr(github_auth, "exchange_code", lambda *args: github_auth.GitHubSession(
+        "1", "alice", github_auth.GitHubTokens("gho_alice", expires), expires,
+    ))
+
+    class DeniedCopilot:
+        def __init__(self, **options):
+            assert options["github_token"] == "gho_alice"
+
+        async def start(self):
+            pass
+
+        async def get_auth_status(self):
+            return SimpleNamespace(isAuthenticated=False)
+
+        async def force_stop(self):
+            pass
+
+    monkeypatch.setattr(copilot_analysis, "CopilotClient", DeniedCopilot)
+    with TestClient(app, base_url=ORIGIN) as browser:
+        finish_login(browser, begin_login(browser)["state"], "alice")
+        database = app.state.github_sessions.database
+        with database.lease("analysis:1", 60) as acquired:
+            assert acquired
+            assert browser.post(ANALYSIS, headers={"Origin": ORIGIN}).status_code == 409
+        result = browser.post(ANALYSIS, headers={"Origin": ORIGIN}).json()
+        assert result["status"] == "unavailable" and result["reason"] == "copilot_access_denied"
+        assert browser.get(ANALYSIS).json()["status"] == "no_data"
+        assert browser.get(f"{AUTH}/session").json()["login"] == "alice"
+
+
+def test_expired_session_without_refresh_requires_login(monkeypatch, copilot_settings):
+    clock = [int(time())]
+    expires = clock[0] + 30
+    monkeypatch.setattr(github_auth, "time", lambda: clock[0])
+    monkeypatch.setattr(github_auth, "exchange_code", lambda *args: github_auth.GitHubSession(
+        "1", "alice", github_auth.GitHubTokens("gho_alice", expires), expires,
+    ))
+    with TestClient(app, base_url=ORIGIN) as browser:
+        finish_login(browser, begin_login(browser)["state"], "alice")
+        assert browser.get(f"{AUTH}/session").json()["login"] == "alice"
+        clock[0] += 31
+        assert browser.get(f"{AUTH}/session").json()["login"] is None
+        assert browser.get(ANALYSIS).status_code == 401
+
+
+@pytest.mark.wallet_login
+def test_same_wallet_can_unlock_persisted_github_session_after_restart(monkeypatch, copilot_settings):
+    expires = int(time()) + 600
+    monkeypatch.setattr(app.state, "settings", replace(copilot_settings, wallet_auth_required=True))
+    monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess())
+    monkeypatch.setattr(github_auth, "exchange_code", lambda *args: github_auth.GitHubSession(
+        "1", "alice", github_auth.GitHubTokens("gho_alice", expires), expires,
+    ))
+    with TestClient(app, base_url=ORIGIN) as browser:
+        origin = {"Origin": ORIGIN}
+
+        def verify_wallet(signer):
+            address = wallet_address(bytes(signer.verify_key))
+            challenge = browser.post("/api/auth/wallet/challenge", headers=origin, json={"address": address}).json()
+            signature = signer.sign(challenge["message"].encode()).signature
+            proof = {"address": address, "nonce": challenge["nonce"], "signature": b64encode(signature).decode()}
+            assert browser.post("/api/auth/wallet/verify", headers=origin, json=proof).status_code == 200
+
+        signer = SigningKey.generate()
+        verify_wallet(signer)
+        finish_login(browser, begin_login(browser)["state"], "alice")
+        monkeypatch.setattr(app.state, "wallet_access", wallet_access.WalletAccess())
+        assert browser.get(ANALYSIS).status_code == 401
+        verify_wallet(signer)
+        assert browser.get(ANALYSIS).status_code == 200
+        verify_wallet(SigningKey.generate())
+        assert browser.get(f"{AUTH}/session").json()["login"] is None

@@ -98,12 +98,19 @@ def set_cookie(response: Response, name: str, value: str, age: int, origin: str)
     response.set_cookie(name, value, max_age=age, httponly=True, secure=origin.startswith("https:"), samesite="lax")
 
 
-def clear_copilot_session(request: Request, response: Response, origin: str) -> None:
+def clear_copilot_session(
+    request: Request, response: Response, origin: str, *, verified_wallet: str | None = None,
+) -> None:
     registry = request.app.state.github_sessions
-    registry.access(registry.sessions, request.cookies.get(github_auth.SESSION_COOKIE), remove=True)
+    session_id = request.cookies.get(github_auth.SESSION_COOKIE)
+    session = None
+    if verified_wallet and session_id:
+        session, _ = registry.database.load(session_id, request.app.state.settings)
+    if not session or session.wallet_address != verified_wallet:
+        github_auth.revoke_session(registry.database, session_id, "wallet_session_changed")
+        response.delete_cookie(github_auth.SESSION_COOKIE, secure=origin.startswith("https:"), httponly=True)
     for cookie, attempts in ((github_auth.OAUTH_COOKIE, registry.attempts), (github_auth.SETUP_COOKIE, registry.setups)):
         registry.access(attempts, request.cookies.get(cookie), remove=True)
-    for cookie in (github_auth.SESSION_COOKIE, github_auth.OAUTH_COOKIE, github_auth.SETUP_COOKIE):
         response.delete_cookie(cookie, secure=origin.startswith("https:"), httponly=True)
 
 
@@ -162,7 +169,7 @@ def verify(payload: VerifyInput, request: Request, response: Response) -> dict:
     session_id = access.add(access.sessions, WalletSession(monotonic() + SESSION_TTL, pending.address), 4096)
     response.headers.update(PRIVATE)
     set_cookie(response, SESSION, session_id, SESSION_TTL, origin)
-    clear_copilot_session(request, response, origin)
+    clear_copilot_session(request, response, origin, verified_wallet=pending.address)
     response.delete_cookie(CHALLENGE, secure=origin.startswith("https:"), httponly=True)
     return {"address": pending.address}
 

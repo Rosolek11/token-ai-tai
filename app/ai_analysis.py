@@ -5,6 +5,7 @@ import logging
 import math
 import re
 import sqlite3
+from time import monotonic
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
@@ -12,6 +13,8 @@ import httpx
 from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app.ai_providers import ProviderManager, TIMEOUT_SECONDS, provider_keys
+from app.event_log import event
 from app.ai_report import AIMetric, METRICS, REPORT_PROMPT_VERSION, detailed_messages, report_facts
 from app.security_data import HolderDistribution, LiquiditySecurity
 from app.source_data import NormalizedSourceData
@@ -19,15 +22,8 @@ from app.source_data import NormalizedSourceData
 PROMPT_VERSION = "tai-20-v1"
 WALLET_PROMPT_VERSION = "wallet-v1"
 MAX_INPUT_BYTES = 16_384
-TIMEOUT_SECONDS = 15.0
-OPENROUTER_TIMEOUT_SECONDS = 40.0
 MIN_SCORE = 0
 MAX_SCORE = 100
-MODEL = "gpt-4o-mini"
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-OPENROUTER_MODEL = "inclusionai/ling-3.2-flash:free"
-BAZAARLINK_URL = "https://api.bazaarlink.ai/v1/chat/completions"
-BAZAARLINK_MODEL = "deepseek/deepseek-v4-flash-0731free"
 SYSTEM_PROMPT = (
     "Prompt version: " + PROMPT_VERSION + ". Analyze only the supplied normalized "
     "Solana token facts. Cite sourceId and field for each conclusion. Missing facts "
@@ -497,8 +493,6 @@ def validate_model_output(
 
 
 class AIAnalysisClient:
-    URL = "https://api.openai.com/v1/chat/completions"
-
     def __init__(
         self,
         client: httpx.Client,
@@ -507,13 +501,17 @@ class AIAnalysisClient:
         store: AIAnalysisStore | None = None,
         openrouter_api_key: str | None = None,
         bazaarlink_api_key: str | None = None,
+        providers: ProviderManager | None = None,
+        user_id: str | None = None,
         completion: Callable[[list[dict], dict], str] | None = None,
     ):
         self.client = client
-        self.api_key = api_key
+        self.ai_api_key = api_key
         self.openrouter_api_key = openrouter_api_key
         self.bazaarlink_api_key = bazaarlink_api_key
         self.completion = completion
+        self.user_id = user_id
+        self.providers = providers if providers is not None else ProviderManager()
         self.store = store if store is not None else AIAnalysisStore()
 
     @property
@@ -581,7 +579,14 @@ class AIAnalysisClient:
         _, allowed_fact_ids = extract_valid_facts(data)
         return self._analyse_messages(messages, allowed_fact_ids, address)
 
-    def _analyse_messages(
+    def _analyse_messages(self, *args, **kwargs):
+        started = monotonic()
+        result = self._generate(*args, **kwargs)
+        event("ai.analysis.finished", duration_ms=round((monotonic() - started) * 1000),
+              status=result.status, rejected=result.rejected)
+        return result
+
+    def _generate(
         self,
         messages,
         allowed_fact_ids,
@@ -592,71 +597,57 @@ class AIAnalysisClient:
     ):
         version = prompt_version_override or (REPORT_PROMPT_VERSION if deep else PROMPT_VERSION)
         if self.completion is not None:
+            provider = "github_copilot"
+            if not self.providers.admit():
+                event("ai.rate_limited", logging.WARNING, provider=provider)
+                return AIAnalysisResult(status="unavailable", reason="rate_limited", prompt_version=version)
+            started = monotonic()
+            event("ai.request.started", provider=provider, attempt=1)
+            status = "ok"
             try:
                 schema = copilot_report_schema(len(allowed_fact_ids)) if deep else output_schema(False)
                 content = self.completion(messages, schema)
             except TimeoutError as error:
-                return AIAnalysisResult(status="timeout", reason=getattr(error, "reason", None), prompt_version=version)
-            except Exception:
-                # Runtime exceptions can contain sensitive upstream diagnostics.
-                return AIAnalysisResult(status="unavailable", reason="copilot_unavailable", prompt_version=version)
+                status = "timeout"
+                return AIAnalysisResult(status=status, reason=getattr(error, "reason", None), prompt_version=version)
+            except Exception as error:
+                from app.copilot_analysis import CopilotAccessDenied
+                status = "copilot_access_denied" if isinstance(error, CopilotAccessDenied) else "copilot_unavailable"
+                return AIAnalysisResult(status="unavailable", reason=status, prompt_version=version)
+            finally:
+                event("ai.request.finished", logging.INFO if status == "ok" else logging.WARNING,
+                      provider=provider, attempt=1, status=status,
+                      duration_ms=round((monotonic() - started) * 1000))
             return self._validate_and_save(content, allowed_fact_ids, address, version, deep)
-        api_key = self.bazaarlink_api_key or self.openrouter_api_key or self.api_key
-        if not api_key:
+
+        def body_for(provider):
+            body = {"messages": messages, "max_tokens": 4100 if deep else 1000}
+            if provider == "openrouter":
+                body.update(OPENROUTER_OPTIONS)
+            if provider == "bazaarlink":
+                body.update(response_format={"type": "json_object"}, include_reasoning=False)
+            elif deep:
+                body["response_format"] = {"type": "json_schema", "json_schema": {
+                    "name": "deep_token_analysis", "strict": True, "schema": output_schema(deep),
+                }}
+            return body
+
+        content, provider, failure = self.providers.complete(self.client, provider_keys(self), body_for, deep)
+        if provider is None:
             return AIAnalysisResult(status="not_configured", prompt_version=version)
-
-        use_bazaarlink = bool(self.bazaarlink_api_key)
-        use_openrouter = not use_bazaarlink and bool(self.openrouter_api_key)
-        source = "bazaarlink" if use_bazaarlink else "openrouter" if use_openrouter else "openai"
-        url, model = self.URL, MODEL
-        headers = {"Authorization": f"Bearer {api_key}"}
-        if use_bazaarlink:
-            url, model = BAZAARLINK_URL, BAZAARLINK_MODEL
-            headers["X-Free-Fallback"] = "false"
-        elif use_openrouter:
-            url, model = OPENROUTER_URL, OPENROUTER_MODEL
-        body = {
-            "model": model,
-            "messages": messages,
-            "max_tokens": 4100 if deep else 1000,
-        }
-        if use_openrouter:
-            body.update(OPENROUTER_OPTIONS)
-        if use_bazaarlink:
-            body["response_format"] = {"type": "json_object"}
-            body["include_reasoning"] = False
-        elif deep:
-            body["response_format"] = {"type":"json_schema", "json_schema":{
-                "name":"deep_token_analysis","strict":True,"schema":output_schema(deep),
-            }}
-        try:
-            response = self.client.post(
-                url,
-                headers=headers,
-                json=body,
-                timeout=75.0 if deep else OPENROUTER_TIMEOUT_SECONDS if (use_openrouter or use_bazaarlink) else TIMEOUT_SECONDS,
-            )
-            response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
-        except httpx.TimeoutException:
-            logging.getLogger(__name__).warning("AI request failed source=%s code=timeout", source)
-            return AIAnalysisResult(status="timeout", prompt_version=version)
-        except httpx.HTTPStatusError as error:
-            logging.getLogger(__name__).warning(
-                "AI request failed source=%s code=%s", source, error.response.status_code
-            )
-            if use_bazaarlink:
+        if failure is not None:
+            reason = failure.reason
+            if reason in {"timeout", "connect_timeout"}:
+                return AIAnalysisResult(status="timeout", prompt_version=version)
+            if reason == "local_rate_limited":
+                reason = "rate_limited"
+            elif provider == "bazaarlink":
                 reason = {
-                    401: "bazaarlink_invalid_api_key",
-                    402: "bazaarlink_insufficient_credits",
-                    429: "bazaarlink_rate_limited",
-                }.get(error.response.status_code)
-                return AIAnalysisResult(status="unavailable", reason=reason, prompt_version=version)
-            reason = {401: "invalid_api_key", 429: "rate_limited"}.get(error.response.status_code)
-            return AIAnalysisResult(status="unavailable", reason=reason if use_openrouter else None, prompt_version=version)
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-            return AIAnalysisResult(status="unavailable", prompt_version=version)
-
+                    "invalid_api_key": "bazaarlink_invalid_api_key",
+                    "insufficient_credits": "bazaarlink_insufficient_credits",
+                    "rate_limited": "bazaarlink_rate_limited",
+                }.get(reason, reason)
+            return AIAnalysisResult(status="unavailable", reason=reason, prompt_version=version)
         return self._validate_and_save(content, allowed_fact_ids, address, version, deep)
 
     def _validate_and_save(self, content, allowed_fact_ids, address, version, deep):
@@ -739,17 +730,19 @@ def get_ai_client(request: Request, response: Response) -> Iterator[AIAnalysisCl
         if session is None:
             raise HTTPException(401, "GITHUB_SIGN_IN_REQUIRED", headers=github_auth.PRIVATE_HEADERS)
         generating = request.method == "POST"
-        if generating and not session.inference_lock.acquire(blocking=False):
-            raise HTTPException(409, "COPILOT_ANALYSIS_IN_PROGRESS", headers=github_auth.PRIVATE_HEADERS)
-        try:
+        from contextlib import nullcontext
+
+        registry = request.app.state.github_sessions
+        lease = registry.database.lease("analysis:" + session.user_id, 600) if generating else nullcontext(True)
+        with lease as acquired:
+            if not acquired:
+                raise HTTPException(409, "COPILOT_ANALYSIS_IN_PROGRESS", headers=github_auth.PRIVATE_HEADERS)
             with httpx.Client() as client:
-                yield AIAnalysisClient(client, None, store=session.store,
+                yield AIAnalysisClient(client, None, store=registry.database.analyses(session.user_id),
+                                       providers=request.app.state.ai_providers, user_id=session.user_id,
                                        completion=partial(copilot_analysis.complete, session.token))
-        finally:
-            if generating:
-                session.inference_lock.release()
         return
-    with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
-        yield AIAnalysisClient(client, settings.ai_api_key, store=store,
+    with httpx.Client(timeout=TIMEOUT_SECONDS, follow_redirects=False, trust_env=False) as client:
+        yield AIAnalysisClient(client, settings.ai_api_key, store=store, providers=request.app.state.ai_providers,
                                openrouter_api_key=settings.openrouter_api_key,
                                bazaarlink_api_key=settings.bazaarlink_api_key)

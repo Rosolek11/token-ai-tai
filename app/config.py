@@ -1,5 +1,6 @@
 """Configuration loaded from environment variables, never from committed secrets."""
 
+import base64
 from dataclasses import dataclass, field
 from os import environ
 from pathlib import Path
@@ -20,7 +21,7 @@ class Settings:
     birdeye_api_key: str | None
     solscan_api_key: str | None
     gmgn_api_key: str | None
-    ai_api_key: str | None
+    ai_api_key: str | None = field(repr=False)
     dextools_api_key: str | None = None
     openrouter_api_key: str | None = field(default=None, repr=False)
     bazaarlink_api_key: str | None = field(default=None, repr=False)
@@ -32,6 +33,12 @@ class Settings:
     github_app: bool = False
     app_env: str = "development"
     wallet_auth_required: bool = True
+
+    github_session_key: str | None = field(default=None, repr=False)
+    ai_status_token: str | None = field(default=None, repr=False)
+    ai_allow_paid_fallback: bool = False
+    ai_retries: int = 1
+    ai_requests_per_minute: int = 30
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -75,7 +82,28 @@ class Settings:
                 client_secret = registration.get("GITHUB_OAUTH_CLIENT_SECRET") or None
                 github_app = bool(client_id and client_secret)
 
+        def bounded_int(name: str, default: int, minimum: int, maximum: int) -> int:
+            value = int(environ.get(name, default))
+            if not minimum <= value <= maximum:
+                raise ValueError(f"{name} must be between {minimum} and {maximum}")
+            return value
+
+        session_key = optional_secret("GITHUB_SESSION_ENCRYPTION_KEY")
+        if session_key:
+            try:
+                if len(base64.b64decode(session_key, altchars=b"-_", validate=True)) != 32:
+                    raise ValueError
+            except ValueError:
+                raise ValueError("Invalid GITHUB_SESSION_ENCRYPTION_KEY") from None
+        if app_env in {"production", "staging"} and ai_provider == "github_copilot" and not session_key:
+            raise ValueError("GITHUB_SESSION_ENCRYPTION_KEY is required for deployed GitHub sessions")
+
         return cls(
+            github_session_key=session_key,
+            ai_status_token=optional_secret("AI_STATUS_TOKEN"),
+            ai_allow_paid_fallback=environ.get("AI_ALLOW_PAID_FALLBACK") == "1",
+            ai_retries=bounded_int("AI_MAX_RETRIES", 1, 0, 3),
+            ai_requests_per_minute=bounded_int("AI_REQUESTS_PER_MINUTE", 30, 1, 100000),
             database_url=environ.get("DATABASE_URL", "sqlite:///./token_ai.db"),
             solana_rpc_url=environ.get(
                 "SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com"

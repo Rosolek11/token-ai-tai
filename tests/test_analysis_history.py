@@ -314,7 +314,7 @@ def test_history_never_persists_api_keys_or_private_wallet_data(
         # Verify schema columns strictly contain only public metadata fields.
         with sqlite3.connect(db_file) as conn:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(analysis_history)")}
-        assert columns == {"id", "report_id", "address", "subject_type", "created_at", "status"}
+        assert columns == {"id", "report_id", "address", "subject_type", "created_at", "status", "github_user_id"}
 
         # Scan raw database bytes to guarantee no secret or private wallet payload leaked.
         raw_db_bytes = db_file.read_bytes()

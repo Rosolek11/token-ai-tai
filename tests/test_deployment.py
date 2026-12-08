@@ -24,7 +24,7 @@ def test_migrations_apply_and_are_idempotent(tmp_path: Path) -> None:
     database_url = f"sqlite:///{db_file.as_posix()}"
 
     first_run = run_migrations(database_url)
-    assert first_run == ["001", "002"]
+    assert first_run == ["001", "002", "003"]
 
     second_run = run_migrations(database_url)
     assert second_run == []
@@ -34,7 +34,7 @@ def test_migrations_apply_and_are_idempotent(tmp_path: Path) -> None:
             row[0]
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
-    assert {"schema_migrations", "analysis_history", "ai_analyses"}.issubset(tables)
+    assert {"schema_migrations", "analysis_history", "ai_analyses", "github_sessions", "github_ai_analyses"}.issubset(tables)
 
     readiness = check_database_readiness(database_url)
     assert readiness == {
