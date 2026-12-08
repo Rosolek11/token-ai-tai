@@ -543,7 +543,7 @@ def test_wallet_endpoints_cache_and_ai_analysis_integration(monkeypatch: pytest.
         app.dependency_overrides.pop(get_ai_client, None)
 
 
-def test_wallet_copilot_oauth_flow_redirects_back_to_wallet(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wallet_copilot_oauth_flow_redirects_back_to_wallet(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     origin = "http://localhost:8000"
     settings = replace(
         app.state.settings,
@@ -553,7 +553,11 @@ def test_wallet_copilot_oauth_flow_redirects_back_to_wallet(monkeypatch: pytest.
         github_oauth_client_secret="test-secret",
     )
     monkeypatch.setattr(app.state, "settings", settings)
-    monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions())
+    from app.analysis_history import AnalysisHistoryStore
+
+    store = AnalysisHistoryStore(f"sqlite:///{tmp_path / 'github.db'}")
+    monkeypatch.setattr(app.state, "github_sessions", github_auth.GitHubSessions(store.engine))
+    monkeypatch.setattr(github_auth, "fetch_profile", lambda token: ("1", "alice"))
 
     transport, _ = build_rpc_and_dex_handler()
     monkeypatch.setitem(
@@ -571,7 +575,9 @@ def test_wallet_copilot_oauth_flow_redirects_back_to_wallet(monkeypatch: pytest.
             follow_redirects=False,
         )
         state = parse_qs(urlsplit(login_res.headers["location"]).query)["state"][0]
-        monkeypatch.setattr(github_auth, "exchange_code", lambda s, c, v: ("alice", "gho_alice", 60))
+        monkeypatch.setattr(github_auth, "exchange_code", lambda s, c, v: github_auth.GitHubSession(
+            "1", "alice", github_auth.GitHubTokens("gho_alice", int(github_auth.time()) + 60),
+            int(github_auth.time()) + 60))
         cb_res = client.get(
             "/api/auth/github/callback",
             params={"state": state, "code": "code1"},

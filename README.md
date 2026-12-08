@@ -55,7 +55,11 @@ python -m copilot download-runtime
 python -m uvicorn app.main:app --host 127.0.0.1 --env-file .env --no-access-log --no-proxy-headers
 ```
 
-W raporcie tokena otwórz **AI summary** i kliknij **Sign in with GitHub**. Przy pierwszym użyciu właściciel potwierdza na GitHubie utworzenie aplikacji Token AI. Serwer zapisuje dane aplikacji w ignorowanym przez Git pliku `.env.github` i kieruje od razu do logowania. Kolejni użytkownicy logują się na własne konta i wybierają **Run with Copilot**. Każdy korzysta z limitu własnej subskrypcji. Serwer używa modelu `auto`. Sesje i wyniki AI znikają po restarcie, wylogowaniu albo wygaśnięciu sesji.
+W raporcie tokena otwórz **AI summary** i kliknij **Sign in with GitHub**. Przy pierwszym użyciu właściciel potwierdza na GitHubie utworzenie aplikacji Token AI. Serwer zapisuje dane aplikacji w ignorowanym przez Git pliku `.env.github` i kieruje od razu do logowania. Kolejni użytkownicy logują się na własne konta i wybierają **Run with Copilot**. Każdy korzysta z limitu własnej subskrypcji. Serwer używa modelu `auto`. Sesje GitHub i zatwierdzone wyniki Copilota są zapisywane w `DATABASE_URL`. Po restarcie podpisz ponownie wiadomość tym samym portfelem Solana, jeśli wymaga tego bramka portfela. Ponowne logowanie tym samym kontem GitHub przywraca jego wyniki, także po zmianie nazwy użytkownika.
+
+Uruchom migracje przez `python -m app.migrations` z tym samym `DATABASE_URL` co backend. Ustaw stały `GITHUB_SESSION_ENCRYPTION_KEY` na stagingu i produkcji. Wygeneruj go poleceniem `python -c "import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"` i zapisz w konfiguracji sekretów. Lokalnie backend może wyprowadzić klucz z sekretu aplikacji OAuth. Zmiana klucza wymaga ponownego logowania.
+
+Backend sprawdza aktualność tokenu w GitHub. Odnowienie działa, gdy GitHub zwraca token odświeżający i czas jego ważności. Sesja z odnowieniem ma maksymalnie 30 dni, a bez niego maksymalnie 8 godzin. Cofnięcie autoryzacji lub odrzucenie odnowienia wymaga ponownego logowania. Dostęp do Copilota jest sprawdzany podczas generowania. Odpowiedź `copilot_access_denied` oznacza odmowę dostępu przez Copilota przy nadal poprawnej sesji GitHub; `copilot_unavailable` obejmuje pozostałe błędy SDK. Podczas rozpoczętego logowania PKCE skieruj callback do tego samego procesu backendu, który rozpoczął logowanie.
 
 Przy publicznym wdrożeniu ustaw `GITHUB_LOCAL_SETUP=0` i użyj HTTPS. Ustaw publiczny adres w `TAI_PUBLIC_ORIGIN` i zarejestruj ścieżkę `/api/auth/github/callback` jako callback w ustawieniach aplikacji GitHub. Ustaw `GITHUB_OAUTH_CLIENT_ID` i `GITHUB_OAUTH_CLIENT_SECRET` w środowisku wdrożenia oraz `GITHUB_APP=1` w przypadku GitHub App. Hostuj interfejs i endpointy Copilota pod tym samym adresem. Logi proxy powinny pomijać parametry zapytań endpointów OAuth.
 
@@ -82,7 +86,7 @@ oraz wyceny rynkowej DEX Screener (z linkami weryfikacyjnymi do `solscan.io`). Z
 dla próbki do 20 najnowszych transakcji (rozkład typów, statusów, opłat i zakres dat) oraz
 `behavior` (profil zachowania i deterministyczne przesłanki badawcze). Endpointy
 `POST /api/wallets/{address}/ai-analysis` i `GET /api/wallets/{address}/ai-analysis`
-generują i zwracają podsumowanie AI (OpenRouter / OpenAI / GitHub Copilot) na podstawie
+generują i zwracają podsumowanie AI (BazaarLink / OpenRouter / OpenAI / GitHub Copilot) na podstawie
 zwalidowanych faktów portfela.
 
 Odczyt danych od dostawcy ma limit czasu operacji HTTP wynoszący 2 sekundy.
@@ -273,14 +277,14 @@ Zera i `false` pozostają faktami. Wartości nieznane są pomijane.
 Ustaw serwerowy `OPENROUTER_API_KEY`, aby użyć darmowego modelu
 `inclusionai/ling-3.2-flash:free`. Lokalnie uruchom
 `python -m uvicorn app.main:app --env-file .env`, jeśli klucz jest zapisany w `.env`.
-Jeśli ustawisz tylko `AI_API_KEY`, aplikacja użyje OpenAI z modelem `gpt-4o-mini`.
+Jeśli ustawisz tylko `AI_API_KEY`, aplikacja użyje OpenAI z modelem `gpt-4o-mini`. Szczegóły konfiguracji dostawców i diagnostyki opisano w [instrukcji backendu AI](docs/ai-backend.md).
 Widok raportu przekazuje `report_id` i analizuje odczyty użyte w tym raporcie,
 uzupełnione o profil DEX i dostępne dane RPC. Wynik zawiera 12 ocen w skali 0–100,
 uzasadnienia oraz identyfikatory danych źródłowych. Niepełne wymiary mogą pozostać
 bez oceny. Publiczny widget Bubblemaps działa osobno i jego zawartość nie trafia do modelu.
 Klucz służy wyłącznie do nagłówka autoryzacji transportu, nigdy do promptu.
 Wersja promptu: `tai-20-v1`, limit serializowanych wiadomości: 16384 bajty
-(łącznie z instrukcją systemową), timeout operacji HTTP: 15 sekund, bez ponowień,
+(łącznie z instrukcją systemową), timeout operacji HTTP zależny od dostawcy,
 limit odpowiedzi: 1000 tokenów. Przekroczenie limitu odrzuca całe wejście.
 Timeout HTTP dotyczy operacji connect/read/write/pool, nie całego pobierania źródeł.
 

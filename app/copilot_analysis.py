@@ -6,18 +6,24 @@ from os import environ
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from copilot import CopilotClient
+from copilot import CopilotClient, JsonRpcError
+
+from app.event_log import event
 from copilot.session import PermissionDecisionUserNotAvailable
 
 SESSION_TIMEOUT = 25
 ANSWER_TIMEOUT = 150
-logger = logging.getLogger("uvicorn.error")
+
 
 
 class CopilotTimeout(TimeoutError):
     def __init__(self, reason: str):
         super().__init__(reason)
         self.reason = reason
+
+
+class CopilotAccessDenied(Exception):
+    """The Copilot runtime rejected access for this GitHub token."""
 
 
 def deny_permission(_request, _invocation):
@@ -38,19 +44,21 @@ async def _complete(token: str, messages: list[dict], schema: dict) -> str:
         started_at = monotonic()
         phase = "runtime"
 
-        def track(event):
+        def track(sdk_event):
             nonlocal phase
             stage = {"user.message": "queued", "model.call_start": "generating",
                      "model.call_finished": "model_finished", "assistant.message": "answer_received",
-                     "session.error": "upstream_error", "session.idle": "session_idle"}.get(event.type.value)
-            if stage and not event.agent_id:
+                     "session.error": "upstream_error", "session.idle": "session_idle"}.get(sdk_event.type.value)
+            if stage and not sdk_event.agent_id:
                 phase = stage
-                logger.info("Copilot phase=%s elapsed=%.1fs", phase, monotonic() - started_at)
+                event("copilot.phase", logging.DEBUG, phase=phase, duration_ms=round((monotonic() - started_at) * 1000))
 
         try:
             try:
                 async with asyncio.timeout(SESSION_TIMEOUT):
                     await client.start()
+                    if not (await client.get_auth_status()).isAuthenticated:
+                        raise CopilotAccessDenied()
                     phase = "session_setup"
                     session = await client.create_session(
                         model="auto", available_tools=[], on_permission_request=deny_permission,
@@ -62,11 +70,9 @@ async def _complete(token: str, messages: list[dict], schema: dict) -> str:
                 raise CopilotTimeout("copilot_session_timeout") from error
 
             phase = "dispatch"
-            logger.info("Copilot session ready elapsed=%.1fs input_bytes=%d", monotonic() - started_at,
-                        len(messages[1]["content"].encode()))
             unsubscribe = session.on(track)
             try:
-                event = await session.send_and_wait(messages[1]["content"], response_schema=schema,
+                answer = await session.send_and_wait(messages[1]["content"], response_schema=schema,
                                                     timeout=ANSWER_TIMEOUT)
             except TimeoutError as error:
                 reason = ("copilot_completion_timeout" if phase in {"model_finished", "answer_received", "session_idle"}
@@ -74,11 +80,11 @@ async def _complete(token: str, messages: list[dict], schema: dict) -> str:
                 raise CopilotTimeout(reason) from error
             finally:
                 unsubscribe()
-            logger.info("Copilot completed elapsed=%.1fs", monotonic() - started_at)
-        except Exception as error:
-            logger.warning("Copilot failed phase=%s elapsed=%.1fs error_type=%s", phase, monotonic() - started_at,
-                           type(error).__name__)
+        except JsonRpcError as error:
+            details = error.data if isinstance(error.data, dict) else {}
+            if details.get("statusCode") in (401, 403):
+                raise CopilotAccessDenied() from None
             raise
         finally:
             await client.force_stop()
-    return event.data.content if event is not None else ""
+    return answer.data.content if answer is not None else ""

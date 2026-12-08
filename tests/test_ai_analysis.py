@@ -28,7 +28,7 @@ def test_detailed_endpoint_uses_address_bound_snapshot_and_optional_sources(monk
     snapshot = {"market_data":{"price_usd":1},"sources_status":{"dexscreener":"ok"}}
     monkeypatch.setitem(_recent_reports,report_id,(monotonic(),SimpleNamespace(
         address=ADDRESS,model_dump=lambda **kwargs: dict(snapshot),
-    )))
+    ), None))
 
     def analyse_report(payload, *, address):
         assert address == ADDRESS
@@ -226,7 +226,7 @@ def test_bazaarlink_uses_requested_model_and_disables_paid_fallback():
         return httpx.Response(429)
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        ai = AIAnalysisClient(client, None, openrouter_api_key="other-key", bazaarlink_api_key="bazaarlink-test-key")
+        ai = AIAnalysisClient(client, None, bazaarlink_api_key="bazaarlink-test-key")
         result = ai.analyse(data())
     assert (result.status, result.reason) == ("unavailable", "bazaarlink_rate_limited")
 
